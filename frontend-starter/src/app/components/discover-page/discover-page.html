@@ -1,0 +1,107 @@
+<section>
+  <div class="hero discover-hero">
+    <p class="eyebrow">DÉCOUVRIR</p>
+    <h1>Trouver un morceau</h1>
+    <p>Cherchez parmi vos fichiers et les morceaux publics de la communauté.</p>
+
+    <!-- role="search" : repère de navigation pour les lecteurs d'écran. -->
+    <form class="search" role="search" (submit)="$event.preventDefault()">
+      <label for="discover-search" class="visually-hidden">Rechercher un morceau</label>
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input
+        id="discover-search"
+        type="search"
+        [formControl]="query"
+        [attr.maxlength]="maxLength"
+        placeholder="Titre ou nom de fichier…"
+        autocomplete="off"
+        enterkeyhint="search"
+      />
+      @if (query.value) {
+        <button type="button" class="icon" (click)="clear()" aria-label="Effacer la recherche">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      }
+    </form>
+
+    <div class="scopes" role="group" aria-label="Filtrer les morceaux">
+      @for (scope of scopes; track scope.id) {
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-pressed]="params().scope === scope.id"
+          (click)="setScope(scope.id)"
+        >
+          {{ scope.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Seulement sans recherche ni filtre : sous « Partagés avec moi », des morceaux publics seraient trompeurs. -->
+  @if (!params().q && params().scope === 'all') {
+    <article class="card">
+      <div class="row">
+        <h2>Récemment ajoutés</h2>
+      </div>
+      @if (recentLoading()) {
+        <p role="status" class="muted">Chargement…</p>
+      } @else if (recentError()) {
+        <p class="error" role="alert">
+          Morceaux récents indisponibles.
+          <button type="button" class="ghost small" (click)="loadRecent()">Réessayer</button>
+        </p>
+      } @else {
+        <div class="track-list" role="list" aria-label="Morceaux publics récemment ajoutés">
+          @for (track of recent(); track track.id) {
+            <app-track-tile role="listitem" [track]="track" />
+          } @empty {
+            <p class="empty">Aucun morceau public pour l’instant. Rendez un de vos morceaux public pour le partager !</p>
+          }
+        </div>
+      }
+    </article>
+  }
+
+  <article class="card">
+    <div class="row">
+      <h2>{{ resultsTitle() }}</h2>
+      <!-- Nombre de résultats annoncé par les lecteurs d'écran à chaque nouvelle recherche. -->
+      <span class="count" aria-live="polite">{{ announcement() }}</span>
+    </div>
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    } @else {
+      <div class="track-list" role="list" [attr.aria-busy]="loading()" [class.loading]="loading()">
+        @for (track of results(); track track.id) {
+          <app-track-tile role="listitem" [track]="track" />
+        } @empty {
+          @if (!loading()) {
+            <p class="empty">
+              @if (params().q) {
+                Aucun morceau ne correspond à « {{ params().q }} ». Essayez un autre mot ou le filtre « Tout ».
+              } @else {
+                Aucun morceau ici pour l’instant.
+              }
+            </p>
+          }
+        }
+      </div>
+    }
+
+    @if (total() > pageSize) {
+      <mat-paginator
+        class="paginator"
+        [length]="total()"
+        [pageIndex]="params().page - 1"
+        [pageSize]="pageSize"
+        [hidePageSize]="true"
+        [disabled]="loading()"
+        showFirstLastButtons
+        (page)="onPage($event)"
+        aria-label="Pagination des résultats"
+      />
+    }
+  </article>
+</section>

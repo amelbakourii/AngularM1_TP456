@@ -21,10 +21,10 @@ export class AuthService {
       .pipe(tap((response) => this.storeAuthentication(response)));
   }
 
-  /** POST /api/auth/register : création du compte, puis connexion automatique. */
-  register(name: string, email: string, password: string) {
+  /** POST /api/auth/register : création du compte (avec pseudo unique), puis connexion automatique. */
+  register(name: string, username: string, email: string, password: string) {
     return this.http
-      .post<AuthResponse>('/api/auth/register', { name, email, password })
+      .post<AuthResponse>('/api/auth/register', { name, username, email, password })
       .pipe(tap((response) => this.storeAuthentication(response)));
   }
 
@@ -35,10 +35,18 @@ export class AuthService {
       .pipe(tap((user) => this.setCurrentUserIfAuthenticated(user)));
   }
 
-  /** PUT /api/users/me : modification du nom. */
-  update(name: string) {
+  /** GET /api/users/username-available : pseudo libre ou déjà pris (route publique). */
+  usernameAvailable(username: string) {
+    return this.http.get<{ username: string | null; available: boolean; reason: string | null }>(
+      '/api/users/username-available',
+      { params: { username } },
+    );
+  }
+
+  /** PUT /api/users/me : modification du nom et/ou du pseudo. */
+  update(changes: { name?: string; username?: string }) {
     return this.http
-      .put<User>('/api/users/me', { name })
+      .put<User>('/api/users/me', changes)
       .pipe(tap((user) => this.setCurrentUserIfAuthenticated(user)));
   }
 

@@ -1,0 +1,67 @@
+/* Variables surchargeables par le parent. */
+:host {
+  --switch-width: 40px;
+  --switch-height: 22px;
+  --switch-on: var(--accent);
+  --switch-off: #4d4d4d;
+  --switch-thumb: var(--text);
+
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.label { font-weight: 700; cursor: pointer; }
+
+/*
+ * Annule le style global des boutons (fond rose, padding, zoom au survol).
+ * Zone cliquable de 44 px de haut (::before) autour d'un interrupteur visuellement plus petit.
+ */
+button {
+  position: relative;
+  flex: none;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  padding: 0;
+  background: var(--switch-off);
+  border-radius: 999px;
+  transition: background 0.15s;
+}
+
+button::before {
+  position: absolute;
+  inset: calc((var(--switch-height) - 44px) / 2) -2px;
+  content: '';
+}
+
+button:hover:not(:disabled) { background: var(--switch-off); transform: none; filter: brightness(1.15); }
+
+button[aria-checked='true'],
+button[aria-checked='true']:hover:not(:disabled) { background: var(--switch-on); }
+
+.thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(var(--switch-height) - 6px);
+  height: calc(var(--switch-height) - 6px);
+  background: var(--switch-thumb);
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+
+button[aria-checked='true'] .thumb { transform: translateX(calc(var(--switch-width) - var(--switch-height))); }
+
+:host(.disabled) { opacity: 0.45; }
+
+:host(.disabled) .label { cursor: not-allowed; }
+
+/* Le style global atténue déjà un bouton désactivé : pas de double opacité. */
+button:disabled { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  .thumb { transition: none; }
+}

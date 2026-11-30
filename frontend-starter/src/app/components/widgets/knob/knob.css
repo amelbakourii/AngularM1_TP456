@@ -1,0 +1,74 @@
+/*
+ * Variables surchargeables par le parent (ex. app-knob.gain { --knob-accent: #1ed760; }).
+ * Taille par défaut ≥ 44 px : cible tactile minimale recommandée (WCAG 2.5.5).
+ */
+:host {
+  --knob-size: 56px;
+  --knob-accent: var(--accent);
+  --knob-track: var(--surface-3);
+  --knob-cap: var(--surface-2);
+  --knob-pointer: var(--text);
+
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.label { font-weight: 700; cursor: default; }
+
+.dial {
+  width: var(--knob-size);
+  height: var(--knob-size);
+  border-radius: 50%;
+  cursor: ns-resize;
+  /* Au doigt, glisser règle le bouton au lieu de faire défiler la page. */
+  touch-action: none;
+  user-select: none;
+}
+
+.dial:focus-visible {
+  outline: 2px solid var(--knob-accent);
+  outline-offset: 3px;
+}
+
+svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.track,
+.fill {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 8;
+}
+
+.track { stroke: var(--knob-track); }
+
+.fill { stroke: var(--knob-accent); transition: stroke 0.15s; }
+
+.cap { fill: var(--knob-cap); }
+
+.pointer {
+  stroke: var(--knob-pointer);
+  stroke-linecap: round;
+  stroke-width: 5;
+}
+
+.dial:hover .fill { stroke: var(--accent-hover); }
+
+.value { color: var(--text); white-space: nowrap; }
+
+:host(.disabled) { opacity: 0.45; }
+
+:host(.disabled) .dial { cursor: not-allowed; }
+
+/* Écran tactile : cible plus grande pour le doigt. */
+@media (pointer: coarse) {
+  :host { --knob-size: 64px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill { transition: none; }
+}

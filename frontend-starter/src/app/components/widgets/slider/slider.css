@@ -1,0 +1,119 @@
+/*
+ * Variables surchargeables par le parent. --slider-hit : épaisseur de la zone cliquable,
+ * plus grande que la piste visible (44 px au doigt, WCAG 2.5.5).
+ */
+:host {
+  --slider-length: 160px;
+  --slider-thickness: 4px;
+  --slider-hit: 24px;
+  --slider-fill: var(--accent);
+  --slider-rail: #4d4d4d;
+  --slider-thumb: var(--text);
+  --slider-thumb-size: 14px;
+  --slider-thumb-opacity: 1;
+
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.label { grid-column: 1 / -1; font-weight: 700; cursor: default; }
+
+.value { color: var(--text); white-space: nowrap; }
+
+.track {
+  position: relative;
+  display: grid;
+  align-items: center;
+  width: var(--slider-length);
+  max-width: 100%;
+  height: var(--slider-hit);
+  cursor: pointer;
+  border-radius: 4px;
+  touch-action: none;
+  user-select: none;
+}
+
+.track:focus-visible {
+  outline: 2px solid var(--slider-fill);
+  outline-offset: 2px;
+}
+
+.rail {
+  position: relative;
+  height: var(--slider-thickness);
+  background: var(--slider-rail);
+  border-radius: calc(var(--slider-thickness) / 2);
+}
+
+/* Positions en variables CSS (--start, --end, --pos) : une seule source pour les deux orientations. */
+.fill {
+  position: absolute;
+  inset: 0 auto 0 var(--start);
+  width: calc(var(--end) - var(--start));
+  background: var(--slider-fill);
+  border-radius: inherit;
+}
+
+.thumb {
+  position: absolute;
+  top: 50%;
+  left: var(--pos);
+  width: var(--slider-thumb-size);
+  height: var(--slider-thumb-size);
+  background: var(--slider-thumb);
+  border-radius: 50%;
+  opacity: var(--slider-thumb-opacity);
+  transform: translate(-50%, -50%);
+  transition: opacity 0.15s;
+}
+
+/* --- Vertical : bande d'égaliseur. Valeur au-dessus, libellé en dessous, comme sur une table de mixage. */
+:host(.vertical) {
+  grid-template-columns: auto;
+  justify-items: center;
+}
+
+:host(.vertical) .value { order: -1; }
+
+:host(.vertical) .label { order: 1; grid-column: auto; }
+
+:host(.vertical) .track {
+  justify-items: center;
+  width: var(--slider-hit);
+  height: var(--slider-length);
+}
+
+:host(.vertical) .rail {
+  width: var(--slider-thickness);
+  height: 100%;
+}
+
+:host(.vertical) .fill {
+  inset: auto 0 var(--start) 0;
+  width: auto;
+  height: calc(var(--end) - var(--start));
+}
+
+:host(.vertical) .thumb {
+  top: auto;
+  bottom: var(--pos);
+  left: 50%;
+  transform: translate(-50%, 50%);
+}
+
+:host(.disabled) { opacity: 0.45; }
+
+:host(.disabled) .track { cursor: not-allowed; }
+
+@media (pointer: coarse) {
+  :host { --slider-hit: 44px; --slider-thumb-size: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb { transition: none; }
+}

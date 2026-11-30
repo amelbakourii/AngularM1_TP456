@@ -1,0 +1,249 @@
+/* Lecteur global (mission 17) : styles déplacés depuis la page des pistes. */
+:host { display: contents; }
+
+/* Pochette miniature (même dégradé que les cartes de pistes). */
+.cover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  color: #ffffffcc;
+  background: linear-gradient(135deg, #ff4fa3, #7a1d52 60%, #2b0f20);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px #0008;
+}
+
+/* --- Lecteur fixé en bas de l'écran --- */
+.player-bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 100;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  height: var(--player-height);
+  padding: 0 1rem;
+  /* Petite zone : le flou reste peu coûteux, et le contenu qui défile dessous ne gêne pas la lecture. */
+  background: #050508c7;
+  border-top: 1px solid #ffffff1a;
+  backdrop-filter: blur(20px) saturate(1.4);
+  animation: slide-up 0.25s ease-out;
+}
+
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+}
+
+.now-playing { display: flex; align-items: center; gap: 0.8rem; min-width: 0; }
+
+/* Spectre à droite du titre : tous deux rétrécissent si la colonne est étroite, le spectre garde 48 px. */
+.now-playing .meta { flex: 1 1 auto; }
+
+.now-playing app-spectrum { flex: 0 1 120px; min-width: 48px; }
+
+.cover.mini { flex: none; width: 56px; margin: 0; border-radius: 4px; }
+
+.cover.mini .material-symbols-outlined { font-size: 1.6rem; }
+
+.meta { min-width: 0; }
+
+.meta b, .meta small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.meta small { color: var(--muted); font-size: 0.8rem; }
+
+.controls { display: grid; justify-items: center; gap: 0.3rem; }
+
+.buttons { display: flex; align-items: center; gap: 1rem; }
+
+button.icon {
+  display: grid;
+  place-items: center;
+  padding: 0.3rem;
+  color: var(--muted);
+  background: transparent;
+}
+
+button.icon:hover:not(:disabled) { color: var(--text); background: transparent; }
+
+/* Panneau des réglages ouvert : icône rose. */
+button.settings-toggle.open { color: var(--accent); }
+
+button.toggle {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: #000;
+  background: var(--text);
+}
+
+button.toggle:hover:not(:disabled) { background: var(--text); }
+
+button.toggle .material-symbols-outlined { font-size: 1.7rem; }
+
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 720px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Largeur fixe : la forme d'onde ne bouge pas quand on passe de 9:59 à 10:00. */
+.timeline .time { flex: none; min-width: 2.8em; text-align: center; }
+
+.timeline input,
+.timeline app-waveform,
+.wave-loading { flex: 1; min-width: 0; }
+
+/* Squelette du décodage : fausses barres qui pulsent, texte discret par-dessus. */
+.wave-loading {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  background: repeating-linear-gradient(to right, #ffffff26 0 2px, transparent 2px 4px) center / 100% 40% no-repeat;
+  border-radius: 4px;
+  animation: wave-pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes wave-pulse {
+  from { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-loading { animation: none; }
+}
+
+/* Colonne de droite : VU-mètres au-dessus du volume, alignés à droite. */
+.side { display: grid; justify-items: end; gap: 0.35rem; min-width: 0; }
+
+.volume { display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; }
+
+/* Même apparence que la barre de progression : blanc, rose au survol, curseur visible au survol/focus. */
+.volume app-slider {
+  --slider-length: 110px;
+  --slider-fill: var(--text);
+  --slider-thumb-size: 12px;
+  --slider-thumb-opacity: 0;
+}
+
+.volume app-slider:hover,
+.volume app-slider:focus-within {
+  --slider-fill: var(--accent);
+  --slider-thumb-opacity: 1;
+}
+
+/* Curseurs : piste grise remplie jusqu'à --fill, blanche puis rose au survol. */
+.player-bar input[type='range'] {
+  --fill: 0%;
+  --fill-color: var(--text);
+  height: 4px;
+  padding: 0;
+  appearance: none;
+  background: linear-gradient(to right, var(--fill-color) var(--fill), #4d4d4d var(--fill));
+  border: 0;
+  border-radius: 2px;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.player-bar input[type='range']:hover,
+.player-bar input[type='range']:focus-visible { --fill-color: var(--accent); }
+
+.player-bar input[type='range']::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  appearance: none;
+  background: var(--text);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.player-bar input[type='range']::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  background: var(--text);
+  border: 0;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.player-bar input[type='range']:hover::-webkit-slider-thumb,
+.player-bar input[type='range']:focus-visible::-webkit-slider-thumb { opacity: 1; }
+
+.player-bar input[type='range']:hover::-moz-range-thumb,
+.player-bar input[type='range']:focus-visible::-moz-range-thumb { opacity: 1; }
+
+@media (max-width: 720px) {
+  .player-bar {
+    /* VU-mètres compacts entre le titre et les boutons ; la colonne disparaît s'ils sont absents. */
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'now side controls' 'time time time';
+    height: auto;
+    padding: 0.6rem 0.8rem;
+    row-gap: 0.4rem;
+  }
+  .now-playing { grid-area: now; }
+  .controls { display: contents; }
+  .buttons { grid-area: controls; gap: 0.4rem; }
+  /* La forme d'onde passe sous les contrôles, sur toute la largeur, plus haute pour le doigt. */
+  .timeline { grid-area: time; max-width: none; }
+  .timeline app-waveform,
+  .wave-loading { height: 40px; }
+  .side { grid-area: side; }
+  /* Volume masqué sur mobile (boutons physiques du téléphone) ; le bouton des réglages reste. */
+  .volume > :not(.settings-toggle, app-audio-settings-panel) { display: none; }
+  /* Colonne du titre trop étroite pour un élément de plus : le spectre prend la place de la pochette. */
+  .now-playing:has(app-spectrum) .cover.mini { display: none; }
+  .now-playing app-spectrum { flex: none; order: -1; width: 44px; height: 44px; min-width: 0; }
+  .cover.mini { width: 44px; }
+}
+
+/* --- Téléchargement et erreurs de lecture --- */
+.player-status {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 101;
+  display: grid;
+  gap: 0.4rem;
+  max-width: min(420px, calc(100vw - 2rem));
+}
+
+/* Lecteur affiché : le message se place juste au-dessus. */
+.player-status.with-player { bottom: calc(var(--player-height) + 0.6rem); }
+
+.player-status p {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  color: var(--text);
+  font-size: 0.85rem;
+  background: #1c1c22eb;
+  border: 1px solid #ffffff1a;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px #0009;
+  backdrop-filter: blur(16px);
+}
+
+.player-status p.error { color: var(--danger); }
+
+.player-status p.error button.icon { margin-left: auto; color: var(--muted); }
+
+.spin { animation: spin 1s linear infinite; font-size: 1.1rem; }
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin { animation: none; }
+}

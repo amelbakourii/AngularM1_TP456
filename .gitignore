@@ -1,0 +1,26 @@
+# --- Secrets : ne jamais publier ---------------------------------------------
+# Vrais identifiants MongoDB Atlas et secret JWT (seul .env.example, sans secret, est publié).
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Réglages locaux et autorisations de Claude Code.
+.claude/settings.local.json
+
+# --- Dépendances et fichiers générés ------------------------------------------
+node_modules/
+dist/
+.angular/
+coverage/
+
+# --- Fichiers importés par les utilisateurs (données locales) -----------------
+backend/data/uploads/*
+!backend/data/uploads/.gitkeep
+
+# --- Fichiers système et journaux ----------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+npm-debug.log*

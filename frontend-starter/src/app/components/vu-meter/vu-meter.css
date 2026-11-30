@@ -1,0 +1,117 @@
+/*
+ * Couleurs surchargeables par le parent. Seuils du dégradé alignés sur l'échelle linéaire en dB :
+ * -12 dB = 80 % de la largeur, -3 dB = 95 %.
+ */
+:host {
+  --vu-low: #1ed760;
+  --vu-mid: #ffd23f;
+  --vu-high: var(--danger);
+  --vu-off: var(--surface-3);
+
+  display: block;
+  /* Assez large pour que « -3 » et « 0 » (5 % d'écart) ne se chevauchent pas. */
+  width: 240px;
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.meters {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 0.4rem;
+}
+
+.label { font-weight: 700; line-height: 1; }
+
+.track {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  background: linear-gradient(
+    to right,
+    var(--vu-low) 0 78%,
+    var(--vu-mid) 82% 93%,
+    var(--vu-high) 97%
+  );
+  border-radius: 3px;
+}
+
+/* Partie éteinte : couvre le dégradé depuis la droite. scaleX ne déclenche pas de recalcul de mise en page. */
+.cover {
+  position: absolute;
+  inset: 0;
+  background: var(--vu-off);
+  transform-origin: right;
+  will-change: transform;
+}
+
+/* Calque pleine largeur déplacé avec translateX (un % y vaut la largeur de la barre) ; trait à son bord gauche. */
+.peak {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.peak::before {
+  position: absolute;
+  inset: 0 auto 0 -2px;
+  width: 2px;
+  background: var(--text);
+  content: '';
+}
+
+.clip {
+  width: 6px;
+  height: 6px;
+  background: var(--vu-off);
+  border-radius: 50%;
+}
+
+.clip.on {
+  background: var(--vu-high);
+  box-shadow: 0 0 6px var(--vu-high);
+}
+
+/* Graduations sous la colonne des barres ; première et dernière alignées sur les bords. */
+.scale {
+  position: relative;
+  grid-column: 2;
+  height: 0.7rem;
+}
+
+.scale span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  line-height: 1;
+}
+
+.scale span:first-child { transform: none; }
+
+.scale span:last-child { transform: translateX(-100%); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+/* Mouvement réduit : pas d'indicateur de crête qui se déplace, pas de halo sur le voyant. */
+@media (prefers-reduced-motion: reduce) {
+  .peak { display: none; }
+  .clip.on { box-shadow: none; }
+}
+
+/* Mobile : version compacte, sans graduations. */
+@media (max-width: 720px) {
+  :host { width: 72px; }
+  .scale { display: none; }
+  .track { height: 4px; }
+}

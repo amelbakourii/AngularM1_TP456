@@ -1,0 +1,255 @@
+<header class="head">
+  <!-- tabindex="-1" : focusable par le code (à l'ouverture), pas dans l'ordre de tabulation. -->
+  <h2 #title id="audio-settings-title" tabindex="-1">Réglages audio</h2>
+  <button type="button" class="text" (click)="settings.reset()">Réinitialiser</button>
+  <button type="button" class="icon" (click)="closed.emit()" aria-label="Fermer les réglages audio">
+    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+  </button>
+</header>
+
+<div class="content">
+  <section class="balance" aria-label="Balance">
+    <!-- Double-clic : retour au centre (defaultValue 0). -->
+    <app-knob
+      label="Balance"
+      [min]="-1"
+      [max]="1"
+      [step]="0.01"
+      [defaultValue]="0"
+      [format]="formatBalance"
+      [value]="settings.balance()"
+      (valueChange)="settings.setBalance($event)"
+    />
+  </section>
+
+  <section class="eq" aria-labelledby="eq-title">
+    <div class="eq-head">
+      <h3 id="eq-title">Égaliseur</h3>
+      <!-- Allumé = égaliseur actif ; éteint = contourné, pour comparer avec le son d'origine. -->
+      <app-switch
+        label="Activé"
+        [checked]="!settings.bypass()"
+        (checkedChange)="settings.setBypass(!$event)"
+      />
+    </div>
+
+    <div class="presets" role="group" aria-label="Presets d'égaliseur">
+      @for (preset of presets; track preset.id) {
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-pressed]="settings.preset() === preset.id"
+          (click)="settings.applyPreset(preset.id)"
+        >
+          {{ preset.label }}
+        </button>
+      }
+      @if (settings.preset() === null) {
+        <span class="custom">Personnalisé</span>
+      }
+    </div>
+
+    <app-eq-curve [gains]="settings.gains()" [bypassed]="settings.bypass()" />
+
+    <div class="bands" [class.bypassed]="settings.bypass()">
+      @for (band of bands; track band.frequency; let i = $index) {
+        <app-slider
+          orientation="vertical"
+          [label]="band.label"
+          [min]="minGain"
+          [max]="maxGain"
+          [step]="1"
+          [defaultValue]="0"
+          [format]="formatGain"
+          [value]="settings.gains()[i]"
+          (valueChange)="settings.setGain(i, $event)"
+        />
+      }
+    </div>
+  </section>
+</div>
+
+<!--
+  Effets : un bloc par effet, dans l'ordre de la chaîne audio. Le switch allume ou éteint l'effet ;
+  éteint, ses réglages restent modifiables (grisés), comme l'égaliseur contourné.
+-->
+<section class="effects" aria-labelledby="effects-title">
+  <div class="effects-head">
+    <h3 id="effects-title">Effets</h3>
+    <button type="button" class="text" (click)="settings.resetEffects()">Réinitialiser les effets</button>
+  </div>
+
+  @let fx = settings.effects();
+  <div class="effect-grid">
+    <section class="effect" [class.off]="!fx.filter.enabled" aria-labelledby="fx-filter-title">
+      <div class="effect-head">
+        <h4 id="fx-filter-title">Filtre</h4>
+        <app-switch
+          label="Activer le filtre"
+          labelHidden
+          [checked]="fx.filter.enabled"
+          (checkedChange)="settings.setEffect('filter', { enabled: $event })"
+        />
+      </div>
+      <div class="presets" role="group" aria-label="Type de filtre">
+        @for (type of filterTypes; track type.id) {
+          <button
+            type="button"
+            class="chip"
+            [attr.aria-pressed]="fx.filter.type === type.id"
+            (click)="settings.setEffect('filter', { type: type.id })"
+          >
+            {{ type.label }}
+          </button>
+        }
+      </div>
+      <div class="knobs">
+        <!-- Échelle log : de 20 à 200 Hz occupe autant de course que de 2 à 20 kHz. -->
+        <app-knob
+          label="Fréquence"
+          scale="log"
+          [min]="ranges.cutoff.min"
+          [max]="ranges.cutoff.max"
+          [step]="ranges.cutoff.step"
+          [defaultValue]="2000"
+          [format]="formatFrequency"
+          [value]="fx.filter.cutoff"
+          (valueChange)="settings.setEffect('filter', { cutoff: $event })"
+        />
+        <app-knob
+          label="Résonance"
+          scale="log"
+          [min]="ranges.resonance.min"
+          [max]="ranges.resonance.max"
+          [step]="ranges.resonance.step"
+          [defaultValue]="1"
+          [format]="formatQ"
+          [value]="fx.filter.resonance"
+          (valueChange)="settings.setEffect('filter', { resonance: $event })"
+        />
+      </div>
+    </section>
+
+    <section class="effect" [class.off]="!fx.distortion.enabled" aria-labelledby="fx-distortion-title">
+      <div class="effect-head">
+        <h4 id="fx-distortion-title">Distorsion</h4>
+        <app-switch
+          label="Activer la distorsion"
+          labelHidden
+          [checked]="fx.distortion.enabled"
+          (checkedChange)="settings.setEffect('distortion', { enabled: $event })"
+        />
+      </div>
+      <div class="knobs">
+        <app-knob
+          label="Drive"
+          [min]="ranges.drive.min"
+          [max]="ranges.drive.max"
+          [step]="ranges.drive.step"
+          [defaultValue]="0.5"
+          [format]="formatPercent"
+          [value]="fx.distortion.drive"
+          (valueChange)="settings.setEffect('distortion', { drive: $event })"
+        />
+        <app-knob
+          label="Mix"
+          [min]="ranges.mix.min"
+          [max]="ranges.mix.max"
+          [step]="ranges.mix.step"
+          [defaultValue]="1"
+          [format]="formatPercent"
+          [value]="fx.distortion.mix"
+          (valueChange)="settings.setEffect('distortion', { mix: $event })"
+        />
+      </div>
+    </section>
+
+    <section class="effect" [class.off]="!fx.delay.enabled" aria-labelledby="fx-delay-title">
+      <div class="effect-head">
+        <h4 id="fx-delay-title">Delay</h4>
+        <app-switch
+          label="Activer le delay"
+          labelHidden
+          [checked]="fx.delay.enabled"
+          (checkedChange)="settings.setEffect('delay', { enabled: $event })"
+        />
+      </div>
+      <div class="knobs">
+        <app-knob
+          label="Temps"
+          [min]="ranges.delayTime.min"
+          [max]="ranges.delayTime.max"
+          [step]="ranges.delayTime.step"
+          [defaultValue]="0.35"
+          [format]="formatMs"
+          [value]="fx.delay.time"
+          (valueChange)="settings.setEffect('delay', { time: $event })"
+        />
+        <app-knob
+          label="Feedback"
+          [min]="ranges.feedback.min"
+          [max]="ranges.feedback.max"
+          [step]="ranges.feedback.step"
+          [defaultValue]="0.4"
+          [format]="formatPercent"
+          [value]="fx.delay.feedback"
+          (valueChange)="settings.setEffect('delay', { feedback: $event })"
+        />
+        <app-knob
+          label="Mix"
+          [min]="ranges.mix.min"
+          [max]="ranges.mix.max"
+          [step]="ranges.mix.step"
+          [defaultValue]="0.35"
+          [format]="formatPercent"
+          [value]="fx.delay.mix"
+          (valueChange)="settings.setEffect('delay', { mix: $event })"
+        />
+      </div>
+    </section>
+
+    <section class="effect" [class.off]="!fx.reverb.enabled" aria-labelledby="fx-reverb-title">
+      <div class="effect-head">
+        <h4 id="fx-reverb-title">Reverb</h4>
+        <app-switch
+          label="Activer la reverb"
+          labelHidden
+          [checked]="fx.reverb.enabled"
+          (checkedChange)="settings.setEffect('reverb', { enabled: $event })"
+        />
+      </div>
+      <div class="knobs">
+        <app-knob
+          label="Durée"
+          [min]="ranges.reverbDuration.min"
+          [max]="ranges.reverbDuration.max"
+          [step]="ranges.reverbDuration.step"
+          [defaultValue]="2.5"
+          [format]="formatSeconds"
+          [value]="fx.reverb.duration"
+          (valueChange)="settings.setEffect('reverb', { duration: $event })"
+        />
+        <app-knob
+          label="Mix"
+          [min]="ranges.mix.min"
+          [max]="ranges.mix.max"
+          [step]="ranges.mix.step"
+          [defaultValue]="0.3"
+          [format]="formatPercent"
+          [value]="fx.reverb.mix"
+          (valueChange)="settings.setEffect('reverb', { mix: $event })"
+        />
+      </div>
+    </section>
+  </div>
+</section>
+
+<!-- Affichage : le fond animé peut fatiguer ou distraire ; on peut le couper sans toucher au son. -->
+<section class="display" aria-labelledby="display-title">
+  <h3 id="display-title">Affichage</h3>
+  <app-switch
+    label="Fond animé"
+    [checked]="settings.animatedBackground()"
+    (checkedChange)="settings.setAnimatedBackground($event)"
+  />
+</section>

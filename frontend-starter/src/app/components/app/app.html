@@ -1,3 +1,6 @@
+<!-- Fond animé derrière toute l'application (fixe, décoratif). -->
+<app-audio-background />
+
 <div class="shell">
   <aside class="sidebar">
     <a class="brand" routerLink="/tracks">
@@ -12,6 +15,17 @@
         <a routerLink="/tracks" routerLinkActive="active">
           <span class="material-symbols-outlined" aria-hidden="true">library_music</span>
           <span>Backing tracks</span>
+        </a>
+        <a routerLink="/discover" routerLinkActive="active">
+          <span class="material-symbols-outlined" aria-hidden="true">explore</span>
+          <span>Découvrir</span>
+        </a>
+        <a routerLink="/friends" routerLinkActive="active">
+          <span class="material-symbols-outlined" aria-hidden="true">group</span>
+          <span>Amis</span>
+          @if (friends.incomingCount(); as count) {
+            <span class="menu-badge">{{ count }}<span class="visually-hidden"> invitation{{ count > 1 ? 's' : '' }} reçue{{ count > 1 ? 's' : '' }}</span></span>
+          }
         </a>
         <a routerLink="/profile" routerLinkActive="active">
           <span class="material-symbols-outlined" aria-hidden="true">person</span>
@@ -36,4 +50,7 @@
   <main>
     <router-outlet />
   </main>
+
+  <!-- Lecteur global : fixé en bas de l'écran, il continue de jouer quand on change de page. -->
+  <app-player-bar />
 </div>

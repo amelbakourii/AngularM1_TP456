@@ -1,0 +1,33 @@
+/*
+ * Fond plein écran, derrière toute l'application (le .shell est au-dessus, voir styles.css).
+ * pointer-events: none : il ne capte jamais un clic ni un défilement.
+ *
+ * Le dégradé de l'hôte est le repli : visible tant que le canvas n'est pas prêt, si WebGL2 est
+ * absent ou si le fond animé est désactivé. Mêmes couleurs que le shader, sans mouvement.
+ */
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 18% 12%, #4c1d9566, transparent 70%),
+    radial-gradient(45% 40% at 85% 22%, #1e3a8a55, transparent 70%),
+    radial-gradient(70% 45% at 50% 105%, #ff4fa344, transparent 70%),
+    #0a0612;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  /* Fondu d'entrée : le shader remplace le dégradé en douceur, sans flash. */
+  transition: opacity 0.8s ease;
+}
+
+:host(.live) canvas { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  canvas { transition: none; }
+}

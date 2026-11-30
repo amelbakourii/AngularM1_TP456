@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
+import { USERNAME_PATTERN } from "../lib/username.js";
 
 /*
  * Un schéma Mongoose décrit la forme des documents MongoDB et leurs règles de
@@ -14,6 +15,16 @@ const schema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
+    },
+    // Pseudo unique, en minuscules (voir lib/username.js). sparse : les comptes créés avant
+    // l'ajout du pseudo n'en ont pas, et l'index unique ignore les documents sans ce champ.
+    username: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      match: USERNAME_PATTERN,
+      unique: true,
+      sparse: true,
     },
     // select:false empêche de renvoyer le hash par défaut dans les requêtes.
     passwordHash: { type: String, required: true, select: false },
@@ -53,6 +64,7 @@ schema.methods.toPublic = function () {
   return {
     id: this.id,
     name: this.name,
+    username: this.username ?? null,
     email: this.email,
     createdAt: this.createdAt,
   };

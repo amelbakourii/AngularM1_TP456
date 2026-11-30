@@ -1,0 +1,38 @@
+@let item = track();
+<div class="artwork">
+  <div class="cover" aria-hidden="true">
+    <span class="material-symbols-outlined">{{ isPlaying() ? 'graphic_eq' : 'music_note' }}</span>
+  </div>
+  <button
+    type="button"
+    class="play"
+    (click)="play()"
+    [disabled]="player.audioLoading()"
+    [attr.aria-label]="(isPlaying() ? 'Mettre en pause ' : 'Lire ') + item.title"
+  >
+    <span class="material-symbols-outlined" aria-hidden="true">{{ isPlaying() ? 'pause' : 'play_arrow' }}</span>
+  </button>
+</div>
+<h3>{{ item.title }}</h3>
+@if (showOwner() && item.ownerName) {
+  <p class="owner">par {{ item.ownerName }}</p>
+}
+<!-- Badge informatif (non cliquable) : seul le propriétaire change la visibilité, dans « Mes pistes ». -->
+@if (item.access === 'shared' && item.visibility !== 'public') {
+  <span class="badge shared">
+    <span class="material-symbols-outlined" aria-hidden="true">group</span>
+    Partagé avec vous
+  </span>
+} @else {
+  <span class="badge" [class.public]="item.visibility === 'public'">
+    <span class="material-symbols-outlined" aria-hidden="true">{{ item.visibility === 'public' ? 'public' : 'lock' }}</span>
+    {{ item.visibility === 'public' ? 'Public' : 'Privé' }}
+  </span>
+}
+<dl>
+  <div><dt>Format</dt><dd>{{ formatOf(item.mimeType) }} · {{ formatSize(item.size) }}</dd></div>
+  <div>
+    <dt>Ajouté le</dt>
+    <dd><time [attr.datetime]="item.createdAt">{{ item.createdAt | date: 'dd/MM/yyyy' }}</time></dd>
+  </div>
+</dl>

@@ -1,0 +1,45 @@
+<!-- Libellé relié au bouton par aria-labelledby ; masqué visuellement si demandé, jamais pour les lecteurs d'écran. -->
+<span class="label" [id]="labelId" [class.visually-hidden]="labelHidden()" (click)="focus()">{{ label() }}</span>
+
+<div
+  #dial
+  class="dial"
+  role="slider"
+  [attr.tabindex]="isDisabled() ? -1 : 0"
+  [attr.aria-labelledby]="labelId"
+  [attr.aria-valuemin]="min()"
+  [attr.aria-valuemax]="max()"
+  [attr.aria-valuenow]="current()"
+  [attr.aria-valuetext]="valueText()"
+  [attr.aria-disabled]="isDisabled() || null"
+  (keydown)="onKeydown($event)"
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="onPointerUp($event)"
+  (wheel)="onWheel($event)"
+  (dblclick)="reset()"
+  (blur)="onTouched()"
+>
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <path class="track" [attr.d]="trackPath" />
+    @if (valuePath()) {
+      <path class="fill" [attr.d]="valuePath()" />
+    }
+    <circle class="cap" [attr.cx]="center" [attr.cy]="center" r="31" />
+    <!-- Repère dessiné vers midi puis tourné : une seule transformation à mettre à jour. -->
+    <line
+      class="pointer"
+      [attr.x1]="center"
+      y1="24"
+      [attr.x2]="center"
+      y2="36"
+      [attr.transform]="'rotate(' + angle() + ' ' + center + ' ' + center + ')'"
+    />
+  </svg>
+</div>
+
+<!-- Déjà annoncé par aria-valuetext : masqué pour ne pas être lu deux fois. -->
+@if (!valueHidden()) {
+  <span class="value" aria-hidden="true">{{ valueText() }}</span>
+}

@@ -1,0 +1,24 @@
+/* L'hôte porte la classe globale .track-card (styles.css) : même tuile que « Mes pistes ». */
+:host { display: flex; }
+
+.owner { margin: 0; color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+
+/* Badge de visibilité en lecture seule : même apparence que le bouton de « Mes pistes ». */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  align-self: flex-start;
+  padding: 0.15rem 0.6rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  background: #ffffff0f;
+  border: 1px solid #ffffff1f;
+  border-radius: 999px;
+}
+
+.badge .material-symbols-outlined { font-size: 0.95rem; }
+
+.badge.public { color: var(--accent); background: var(--accent-soft); border-color: #ff4fa366; }
+
+.badge.shared { color: #c4b5fd; background: #7c3aed26; border-color: #a78bfa66; }

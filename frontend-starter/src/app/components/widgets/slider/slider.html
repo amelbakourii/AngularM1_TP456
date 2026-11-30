@@ -1,0 +1,35 @@
+<span class="label" [id]="labelId" [class.visually-hidden]="labelHidden()" (click)="focus()">{{ label() }}</span>
+
+<!-- Toute la piste porte role="slider" : zone de clic plus grande que le seul curseur. -->
+<div
+  #track
+  class="track"
+  role="slider"
+  [attr.tabindex]="isDisabled() ? -1 : 0"
+  [attr.aria-labelledby]="labelId"
+  [attr.aria-orientation]="orientation()"
+  [attr.aria-valuemin]="min()"
+  [attr.aria-valuemax]="max()"
+  [attr.aria-valuenow]="current()"
+  [attr.aria-valuetext]="valueText()"
+  [attr.aria-disabled]="isDisabled() || null"
+  [style.--start.%]="fillStart()"
+  [style.--end.%]="fillEnd()"
+  [style.--pos.%]="thumb()"
+  (keydown)="onKeydown($event)"
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="onPointerUp($event)"
+  (dblclick)="reset()"
+  (blur)="onTouched()"
+>
+  <div class="rail">
+    <div class="fill"></div>
+    <div class="thumb"></div>
+  </div>
+</div>
+
+@if (!valueHidden()) {
+  <span class="value" aria-hidden="true">{{ valueText() }}</span>
+}

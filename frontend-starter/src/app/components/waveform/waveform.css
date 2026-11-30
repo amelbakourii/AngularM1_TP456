@@ -1,0 +1,27 @@
+/*
+ * Couleurs des barres, surchargeables par le parent. Lues par le TypeScript via getComputedStyle.
+ * Barres restantes à 38 % de blanc : contraste ≥ 3:1 sur le fond noir du lecteur (WCAG 1.4.11).
+ */
+:host {
+  --wave-played: var(--accent);
+  --wave-hover: #ffffffa6;
+  --wave-rest: #ffffff61;
+
+  display: block;
+  height: 32px;
+  border-radius: 4px;
+  cursor: pointer;
+  /* Au doigt, glisser sur la forme d'onde déplace la lecture au lieu de faire défiler la page. */
+  touch-action: none;
+}
+
+:host(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

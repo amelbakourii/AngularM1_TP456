@@ -12,6 +12,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../shared/services/auth.service';
+import { normalizeUsername, USERNAME_HINT, usernameAvailable, usernameFormat } from '../../shared/validators/username';
 
 /** Vérifie que password et confirmPassword sont identiques. */
 const passwordsMatch: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
@@ -38,17 +39,30 @@ export class RegisterPageComponent {
   readonly error = signal('');
   // Requête en cours : bouton désactivé, texte « Création… ».
   readonly loading = signal(false);
+  readonly usernameHint = USERNAME_HINT;
 
   // Règles par champ + règle de groupe (mots de passe identiques).
   readonly form = new FormGroup(
     {
       name: new FormControl('', { nonNullable: true, validators: [Validators.required, notBlank, Validators.minLength(2)] }),
+      // Pseudo unique : format vérifié tout de suite, disponibilité demandée au serveur pendant la frappe.
+      username: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required, usernameFormat],
+        asyncValidators: [usernameAvailable(this.auth)],
+      }),
       email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
       password: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(8)] }),
       confirmPassword: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     },
     { validators: passwordsMatch },
   );
+
+  /** Pseudo valide et libre : coche verte « disponible ». */
+  usernameOk(): boolean {
+    const control = this.form.controls.username;
+    return !!control.value && control.valid;
+  }
 
   /** Affiche l'erreur d'un champ seulement après que l'utilisateur l'a touché. */
   hasError(field: string, error: string): boolean {
@@ -57,8 +71,8 @@ export class RegisterPageComponent {
   }
 
   submit(): void {
-    // 1. Formulaire invalide ou envoi déjà en cours : affichage des erreurs, pas de requête.
-    if (this.form.invalid || this.loading()) {
+    // 1. Formulaire invalide, vérification du pseudo en cours ou envoi déjà en cours : pas de requête.
+    if (this.form.invalid || this.form.pending || this.loading()) {
       this.form.markAllAsTouched();
       return;
     }
@@ -67,9 +81,9 @@ export class RegisterPageComponent {
     this.loading.set(true);
 
     // 3. Appel au service avec des valeurs nettoyées (confirmPassword non envoyé).
-    const { name, email, password } = this.form.getRawValue();
+    const { name, username, email, password } = this.form.getRawValue();
     this.auth
-      .register(name.trim(), email.trim().toLowerCase(), password)
+      .register(name.trim(), normalizeUsername(username), email.trim().toLowerCase(), password)
       // Fin du chargement dans tous les cas (succès ou erreur).
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
@@ -83,9 +97,10 @@ export class RegisterPageComponent {
           // Seul le statut est journalisé : ni corps de requête (mot de passe) ni token.
           console.error('[RegisterPage] Échec de l’inscription, statut', error.status);
           this.error.set(this.errorMessage(error));
-          // Email déjà utilisé : erreur rattachée directement au champ email.
+          // Doublon : erreur rattachée directement au champ concerné (pseudo ou email).
           if (error.status === 409) {
-            this.form.controls.email.setErrors({ emailTaken: true });
+            if (error.error?.field === 'username') this.form.controls.username.setErrors({ usernameTaken: true });
+            else this.form.controls.email.setErrors({ emailTaken: true });
           }
         },
       });
@@ -98,8 +113,8 @@ export class RegisterPageComponent {
         return 'Serveur injoignable. Vérifiez votre connexion ou réessayez plus tard.';
       case 400: // Données refusées par le backend : son message est réutilisé.
         return error.error?.message ?? 'Données invalides : vérifiez les champs du formulaire.';
-      case 409: // Email déjà enregistré.
-        return 'Un compte existe déjà avec cet email.';
+      case 409: // Email ou pseudo déjà enregistré.
+        return error.error?.field === 'username' ? 'Ce pseudo est déjà pris.' : 'Un compte existe déjà avec cet email.';
       default:
         return 'Erreur inattendue pendant l’inscription. Réessayez plus tard.';
     }

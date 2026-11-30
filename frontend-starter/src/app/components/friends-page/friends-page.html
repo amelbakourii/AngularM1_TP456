@@ -1,0 +1,290 @@
+<section>
+  <div class="hero friends-hero">
+    <p class="eyebrow">COMMUNAUTÉ</p>
+    <h1>Amis</h1>
+    <p>Invitez d’autres musiciens pour partager vos backing tracks privées avec eux.</p>
+  </div>
+
+  <article class="card">
+    <!-- Onglets (motif WAI-ARIA) : un seul onglet dans l'ordre de tabulation, flèches pour changer. -->
+    <div class="tabs" role="tablist" aria-label="Sections de la page Amis">
+      @for (item of tabs; track item.id) {
+        <button
+          #tabButton
+          type="button"
+          role="tab"
+          [id]="'tab-' + item.id"
+          [attr.aria-selected]="tab() === item.id"
+          [attr.aria-controls]="'panel-' + item.id"
+          [attr.tabindex]="tab() === item.id ? 0 : -1"
+          (click)="selectTab(item.id)"
+          (keydown)="onTabKeydown($event)"
+        >
+          {{ item.label }}
+          @if (item.id === 'friends' && service.friends().length) {
+            <span class="count">{{ service.friends().length }}</span>
+          }
+          @if (item.id === 'requests' && service.incomingCount()) {
+            <span class="count accent" [attr.aria-label]="service.incomingCount() + ' reçues'">{{ service.incomingCount() }}</span>
+          }
+        </button>
+      }
+    </div>
+
+    @if (loadError()) {
+      <p class="error" role="alert">
+        {{ loadError() }}
+        <button type="button" class="ghost small" (click)="reload()">Réessayer</button>
+      </p>
+    }
+
+    <!-- Activité des amis (mission 21) -->
+    @if (tab() === 'activity') {
+      <div class="panel" role="tabpanel" id="panel-activity" aria-labelledby="tab-activity">
+        @if (activityLoading() && !activity().length) {
+          <p role="status" class="muted">Chargement de l’activité…</p>
+        } @else if (activityError()) {
+          <p class="error" role="alert">
+            Activité indisponible.
+            <button type="button" class="ghost small" (click)="loadActivity()">Réessayer</button>
+          </p>
+        } @else {
+          <ol class="feed">
+            @for (item of activity(); track item.id) {
+              @let name = item.user.name ?? 'Un ami';
+              <li>
+                <span class="avatar" [style.--hue]="hueOf(name)" aria-hidden="true">{{ initialOf(name) }}</span>
+                <span class="feed-text">
+                  @switch (item.type) {
+                    @case ('published') {
+                      <span><b>{{ name }}</b> a publié <b>{{ item.track?.title }}</b></span>
+                    }
+                    @case ('shared') {
+                      <span><b>{{ name }}</b> a partagé <b>{{ item.track?.title }}</b> avec vous</span>
+                    }
+                    @default {
+                      <span>Vous êtes maintenant ami avec <b>{{ name }}</b></span>
+                    }
+                  }
+                  <small>
+                    <span class="material-symbols-outlined" aria-hidden="true">
+                      {{ item.type === 'published' ? 'public' : item.type === 'shared' ? 'share' : 'handshake' }}
+                    </span>
+                    <time [attr.datetime]="item.date">{{ relativeTime(item.date) }}</time>
+                  </small>
+                </span>
+                @if (item.track; as track) {
+                  @let playing = player.isCurrent(track) && player.playing();
+                  <button
+                    type="button"
+                    class="play-small"
+                    (click)="player.playOrToggle(track)"
+                    [disabled]="player.audioLoading()"
+                    [attr.aria-label]="(playing ? 'Mettre en pause ' : 'Lire ') + track.title"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">{{ playing ? 'pause' : 'play_arrow' }}</span>
+                  </button>
+                }
+              </li>
+            } @empty {
+              <li class="empty-state">
+                <span class="material-symbols-outlined" aria-hidden="true">dynamic_feed</span>
+                <span>Rien de neuf pour l’instant. Ajoutez des amis pour suivre leurs morceaux.</span>
+                <button type="button" class="small" (click)="selectTab('add', true)">Ajouter des amis</button>
+              </li>
+            }
+          </ol>
+        }
+      </div>
+    }
+
+    <!-- Mes amis -->
+    @if (tab() === 'friends') {
+      <div class="panel" role="tabpanel" id="panel-friends" aria-labelledby="tab-friends">
+        @if (loading() && !service.friends().length) {
+          <p role="status" class="muted">Chargement…</p>
+        } @else {
+          <ul class="people">
+            @for (friend of service.friends(); track friend.id) {
+              <li>
+                <span class="avatar" [style.--hue]="hueOf(friend.name)" aria-hidden="true">{{ initialOf(friend.name) }}</span>
+                <span class="who">
+                  <span><b>{{ friend.name }}</b>@if (friend.username) {<span class="handle">&#64;{{ friend.username }}</span>}</span>
+                  <small>Amis depuis le {{ friend.since | date: 'dd/MM/yyyy' }}</small>
+                </span>
+                <button
+                  type="button"
+                  class="ghost small danger"
+                  (click)="remove(friend)"
+                  [disabled]="pendingId() !== null"
+                  [attr.aria-label]="'Retirer ' + friend.name + ' de mes amis'"
+                >
+                  Retirer
+                </button>
+              </li>
+            } @empty {
+              <li class="empty-state">
+                <span class="material-symbols-outlined" aria-hidden="true">group_add</span>
+                <span>Vous n’avez pas encore d’amis.</span>
+                <button type="button" class="small" (click)="selectTab('add', true)">Ajouter des amis</button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+
+    <!-- Invitations reçues et envoyées -->
+    @if (tab() === 'requests') {
+      <div class="panel" role="tabpanel" id="panel-requests" aria-labelledby="tab-requests">
+        <h2>Reçues</h2>
+        <ul class="people">
+          @for (request of service.incoming(); track request.id) {
+            <li>
+              <span class="avatar" [style.--hue]="hueOf(request.user.name)" aria-hidden="true">{{ initialOf(request.user.name) }}</span>
+              <span class="who">
+                <span><b>{{ request.user.name }}</b>@if (request.user.username) {<span class="handle">&#64;{{ request.user.username }}</span>}</span>
+                <small>vous a invité le {{ request.createdAt | date: 'dd/MM/yyyy' }}</small>
+              </span>
+              <span class="actions">
+                <button
+                  type="button"
+                  class="small"
+                  (click)="accept(request)"
+                  [disabled]="pendingId() !== null"
+                  [attr.aria-label]="'Accepter l’invitation de ' + request.user.name"
+                >
+                  Accepter
+                </button>
+                <button
+                  type="button"
+                  class="ghost small"
+                  (click)="decline(request)"
+                  [disabled]="pendingId() !== null"
+                  [attr.aria-label]="'Refuser l’invitation de ' + request.user.name"
+                >
+                  Refuser
+                </button>
+              </span>
+            </li>
+          } @empty {
+            <li class="muted">Aucune invitation reçue.</li>
+          }
+        </ul>
+
+        <h2>Envoyées</h2>
+        <ul class="people">
+          @for (request of service.outgoing(); track request.id) {
+            <li>
+              <span class="avatar" [style.--hue]="hueOf(request.user.name)" aria-hidden="true">{{ initialOf(request.user.name) }}</span>
+              <span class="who">
+                <span><b>{{ request.user.name }}</b>@if (request.user.username) {<span class="handle">&#64;{{ request.user.username }}</span>}</span>
+                <small>en attente depuis le {{ request.createdAt | date: 'dd/MM/yyyy' }}</small>
+              </span>
+              <button
+                type="button"
+                class="ghost small"
+                (click)="cancel(request)"
+                [disabled]="pendingId() !== null"
+                [attr.aria-label]="'Annuler l’invitation à ' + request.user.name"
+              >
+                Annuler
+              </button>
+            </li>
+          } @empty {
+            <li class="muted">Aucune invitation en attente.</li>
+          }
+        </ul>
+      </div>
+    }
+
+    <!-- Ajouter : recherche d'utilisateurs -->
+    @if (tab() === 'add') {
+      <div class="panel" role="tabpanel" id="panel-add" aria-labelledby="tab-add">
+        <form class="user-search" role="search" (submit)="$event.preventDefault()">
+          <label for="user-search">Chercher un musicien par son nom ou son pseudo</label>
+          <input
+            id="user-search"
+            type="search"
+            [formControl]="query"
+            placeholder="Ex. Léa ou @lea_guitare"
+            autocomplete="off"
+            autocapitalize="none"
+            maxlength="100"
+            aria-describedby="user-search-hint"
+          />
+          <small id="user-search-hint" class="hint">Tapez « &#64; » suivi du pseudo pour trouver exactement une personne.</small>
+        </form>
+
+        <p class="muted" aria-live="polite">
+          @if (query.value.trim().length < minQuery) {
+            Tapez au moins {{ minQuery }} lettres.
+          } @else if (searching()) {
+            Recherche…
+          } @else if (searchError()) {
+            Recherche impossible. Réessayez.
+          } @else if (!users().length) {
+            Personne ne correspond à « {{ query.value.trim() }} ».
+          } @else {
+            {{ users().length }} résultat{{ users().length > 1 ? 's' : '' }}
+          }
+        </p>
+
+        <ul class="people">
+          @for (user of users(); track user.id) {
+            <li>
+              <span class="avatar" [style.--hue]="hueOf(user.name)" aria-hidden="true">{{ initialOf(user.name) }}</span>
+              <span class="who">
+                <b>{{ user.name }}</b>
+                @if (user.username) {
+                  <small class="handle">&#64;{{ user.username }}</small>
+                }
+              </span>
+              @switch (user.relation) {
+                @case ('friends') {
+                  <span class="status"><span class="material-symbols-outlined" aria-hidden="true">check</span> Ami</span>
+                }
+                @case ('outgoing') {
+                  <span class="actions">
+                    <span class="status">Invitation envoyée</span>
+                    <button
+                      type="button"
+                      class="ghost small"
+                      (click)="cancelFromSearch(user)"
+                      [disabled]="pendingId() !== null"
+                      [attr.aria-label]="'Annuler l’invitation à ' + user.name"
+                    >
+                      Annuler
+                    </button>
+                  </span>
+                }
+                @case ('incoming') {
+                  <button
+                    type="button"
+                    class="small"
+                    (click)="acceptFromSearch(user)"
+                    [disabled]="pendingId() !== null"
+                    [attr.aria-label]="'Accepter l’invitation de ' + user.name"
+                  >
+                    Accepter
+                  </button>
+                }
+                @default {
+                  <button
+                    type="button"
+                    class="small"
+                    (click)="invite(user)"
+                    [disabled]="pendingId() !== null"
+                    [attr.aria-label]="'Inviter ' + user.name"
+                  >
+                    {{ pendingId() === user.id ? 'Envoi…' : 'Inviter' }}
+                  </button>
+                }
+              }
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  </article>
+</section>

@@ -1,5 +1,13 @@
 # Guitar Practice Cloud — package étudiant
 
+## 🎬 Vidéo de démonstration
+
+[![Vidéo de démonstration de Guitar Practice Cloud](https://img.youtube.com/vi/vsX6Cr21ApQ/hqdefault.jpg)](https://youtu.be/vsX6Cr21ApQ)
+
+**▶ [Voir la vidéo de démonstration sur YouTube](https://youtu.be/vsX6Cr21ApQ)**
+
+---
+
 Ce dépôt contient uniquement les ressources nécessaires aux trois TP :
 `backend/` et `frontend-starter/`, ainsi que les sujets et documents utiles.
 
@@ -42,6 +50,22 @@ npm start
 
 Ouvrir `http://localhost:4200`. Le compte de démonstration est
 `demo@example.com` / `Demo1234!`.
+
+## Tests
+
+```bash
+cd backend && npm test                              # 72 tests, base MongoDB en mémoire (ni Atlas ni .env)
+cd frontend-starter && npx ng test --watch=false    # 289 tests
+```
+
+Au premier `npm test`, le paquet `mongodb-memory-server` télécharge une fois une archive MongoDB
+(environ 500 Mo, 74 Mo une fois installée dans `backend/node_modules/.cache`).
+
+## Rapports du projet
+
+- [REPORT.md](REPORT.md) : travail effectué, choix techniques, fonctionnalités et résultats des tests (lecteur audio WebAudio, fichiers publics/privés, recherche, amis, pseudo unique, partage, activité) ;
+- [RAPPORT_IA_TP4.md](RAPPORT_IA_TP4.md) : usage de l'assistant IA, mission par mission (prompts, choix, erreurs, vérifications) ;
+- [captures/](captures/) : captures d'écran.
 
 ## Documents de travail
 

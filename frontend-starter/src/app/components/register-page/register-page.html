@@ -12,6 +12,35 @@
     @if (hasError('name', 'blank')) { <small class="error">Le nom ne peut pas contenir uniquement des espaces.</small> }
     @if (hasError('name', 'minlength')) { <small class="error">2 caractères minimum.</small> }
 
+    <label>Pseudo
+      <span class="username-field">
+        <span class="at" aria-hidden="true">&#64;</span>
+        <input
+          formControlName="username"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          maxlength="21"
+          aria-describedby="username-hint username-status"
+          [attr.aria-invalid]="form.controls.username.touched && form.controls.username.invalid"
+        />
+      </span>
+    </label>
+    <small id="username-hint" class="hint">Unique : vos amis vous trouveront avec. {{ usernameHint }}</small>
+    <!-- État de la vérification, annoncé aux lecteurs d'écran. -->
+    <span id="username-status" aria-live="polite">
+      @if (form.controls.username.pending) {
+        <small class="hint">Vérification…</small>
+      } @else if (usernameOk()) {
+        <small class="success">✓ Pseudo disponible</small>
+      }
+    </span>
+    @if (hasError('username', 'required')) { <small class="error">Le pseudo est obligatoire.</small> }
+    @if (form.controls.username.hasError('usernameFormat') && form.controls.username.value) {
+      <small class="error">Format invalide. {{ usernameHint }}</small>
+    }
+    @if (form.controls.username.hasError('usernameTaken')) { <small class="error">Ce pseudo est déjà pris, essayez-en un autre.</small> }
+
     <label>Email
       <input
         type="email"
@@ -50,7 +79,7 @@
       <small class="error">Les mots de passe ne correspondent pas.</small>
     }
 
-    <button type="submit" [disabled]="loading()">
+    <button type="submit" [disabled]="loading() || form.pending">
       {{ loading() ? 'Création…' : 'Créer mon compte' }}
     </button>
   </form>

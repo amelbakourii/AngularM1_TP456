@@ -1,0 +1,65 @@
+<h2 mat-dialog-title>Partager « {{ track.title }} »</h2>
+
+<mat-dialog-content>
+  <section class="block" aria-labelledby="share-visibility-title">
+    <h3 id="share-visibility-title">Visibilité</h3>
+    <div class="line">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ visibility() === 'public' ? 'public' : 'lock' }}</span>
+      <span class="text">
+        <b>{{ visibility() === 'public' ? 'Public' : 'Privé' }}</b>
+        <small>
+          {{ visibility() === 'public' ? 'Visible et cherchable par tous les utilisateurs.' : 'Visible par vous et les amis choisis ci-dessous.' }}
+        </small>
+      </span>
+      <app-switch
+        label="Rendre public"
+        labelHidden
+        [checked]="visibility() === 'public'"
+        [disabled]="pending() !== null"
+        (checkedChange)="setPublic($event)"
+      />
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="share-friends-title">
+    <h3 id="share-friends-title">Partager avec mes amis</h3>
+    @if (visibility() === 'public') {
+      <p class="hint">Ce morceau est public : tout le monde y a déjà accès. Les partages restent enregistrés s’il redevient privé.</p>
+    }
+    @if (loading()) {
+      <p role="status" class="hint">Chargement de vos amis…</p>
+    } @else {
+      <ul class="friends">
+        @for (friend of friends(); track friend.id) {
+          <li class="line">
+            <span class="avatar" [style.--hue]="hueOf(friend.name)" aria-hidden="true">{{ initialOf(friend.name) }}</span>
+            <span class="text">
+              <b>{{ friend.name }}</b>
+              <small>{{ isShared(friend) ? 'A accès au morceau' : 'Pas d’accès' }}</small>
+            </span>
+            <app-switch
+              [label]="'Partager avec ' + friend.name"
+              labelHidden
+              [checked]="isShared(friend)"
+              [disabled]="pending() !== null"
+              (checkedChange)="setShared(friend, $event)"
+            />
+          </li>
+        } @empty {
+          <li class="empty">
+            Vous n’avez pas encore d’amis avec qui partager.
+            <a routerLink="/friends" [queryParams]="{ tab: 'add' }" (click)="close()">Ajouter des amis</a>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" (click)="close()">Terminé</button>
+</mat-dialog-actions>

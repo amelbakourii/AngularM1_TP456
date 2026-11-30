@@ -1,0 +1,18 @@
+<!-- Décoratif : l'information utile est dans le texte aria-live ci-dessous. -->
+<div class="meters" aria-hidden="true">
+  @for (channel of channels(); track channel.label) {
+    <span class="label">{{ channel.label }}</span>
+    <div class="track">
+      <!-- Cache gris réduit avec scaleX depuis la droite : pas de width modifiée à chaque image. -->
+      <div class="cover" [style.transform]="'scaleX(' + (1 - channel.ratio) + ')'"></div>
+      <div class="peak" [style.transform]="'translateX(' + channel.peak * 100 + '%)'"></div>
+    </div>
+    <span class="clip" [class.on]="channel.clip"></span>
+  }
+  <div class="scale">
+    @for (tick of ticks; track tick.db) {
+      <span [style.left.%]="tick.ratio * 100">{{ tick.db }}</span>
+    }
+  </div>
+</div>
+<p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>

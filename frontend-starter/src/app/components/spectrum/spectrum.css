@@ -1,0 +1,22 @@
+/*
+ * Couleurs surchargeables par le parent, lues par le TypeScript via getComputedStyle.
+ * Dégradé du rose de l'application (bas) vers un rose pâle (haut), pics en blanc.
+ */
+:host {
+  --spectrum-low: var(--accent);
+  --spectrum-high: #ffc2e0;
+  --spectrum-peak: #ffffffcc;
+
+  display: block;
+  width: 120px;
+  max-width: 100%;
+  height: 40px;
+  /* Décoratif : ne capte ni clic ni toucher. */
+  pointer-events: none;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

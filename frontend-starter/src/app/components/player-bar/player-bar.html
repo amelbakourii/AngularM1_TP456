@@ -1,0 +1,150 @@
+<!-- Lecteur fixé en bas de l'écran, toujours visible pendant l'écoute (comme Spotify). -->
+@if (player.audioUrl()) {
+  @let track = player.currentTrack();
+  <div class="player-bar" role="region" aria-label="Lecteur audio">
+    <div class="now-playing">
+      <div class="cover mini" aria-hidden="true">
+        <span class="material-symbols-outlined">{{ player.playing() ? 'graphic_eq' : 'music_note' }}</span>
+      </div>
+      <div class="meta">
+        <b>{{ track?.title }}</b>
+        <small>{{ track?.originalName }}</small>
+      </div>
+      <!-- Spectre animé pendant la lecture seulement ; absent si le graphe WebAudio n'est pas branché. -->
+      @if (audioGraph.available()) {
+        <app-spectrum [active]="player.playing()" />
+      }
+    </div>
+
+    <div class="controls">
+      <div class="buttons">
+        <button type="button" class="icon" (click)="player.skip(-10)" aria-label="Reculer de 10 secondes">
+          <span class="material-symbols-outlined" aria-hidden="true">replay_10</span>
+        </button>
+        <button
+          type="button"
+          class="toggle"
+          (click)="player.togglePlay()"
+          [attr.aria-label]="player.playing() ? 'Pause' : 'Lecture'"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">{{ player.playing() ? 'pause' : 'play_arrow' }}</span>
+        </button>
+        <button type="button" class="icon" (click)="player.skip(10)" aria-label="Avancer de 10 secondes">
+          <span class="material-symbols-outlined" aria-hidden="true">forward_10</span>
+        </button>
+      </div>
+      <div class="timeline">
+        <span class="time">{{ formatTime(player.currentTime()) }}</span>
+        @switch (player.waveformState()) {
+          @case ('ready') {
+            <app-waveform
+              [peaks]="player.peaks()"
+              [progress]="player.progress()"
+              [duration]="player.duration()"
+              (seek)="player.seekTo($event)"
+            />
+          }
+          @case ('loading') {
+            <!-- Squelette animé pendant le décodage (en général moins d'une seconde). -->
+            <div class="wave-loading" role="status">Analyse de la forme d'onde…</div>
+          }
+          @default {
+            <!-- Repli : décodage impossible → barre de progression classique. -->
+            <input
+              type="range"
+              min="0"
+              [max]="player.duration() || 0"
+              step="0.1"
+              [value]="player.currentTime()"
+              [style.--fill.%]="player.progress() * 100"
+              (input)="seekFromRange($event)"
+              aria-label="Position dans le morceau"
+            />
+          }
+        }
+        <span class="time">{{ formatTime(player.duration()) }}</span>
+      </div>
+    </div>
+
+    <div class="side">
+      <!-- VU-mètres stéréo : seulement si le lecteur est branché sur le graphe WebAudio. -->
+      @if (audioGraph.available()) {
+        <app-vu-meter [levels]="audioGraph.levels()" />
+      }
+      <div class="volume">
+        <!-- Bouton de divulgation : le panneau suit dans le DOM, Tab y entre naturellement. -->
+        <button
+          #settingsButton
+          type="button"
+          class="icon settings-toggle"
+          [class.open]="settingsOpen()"
+          (click)="toggleSettings()"
+          aria-label="Réglages audio"
+          [attr.aria-expanded]="settingsOpen()"
+          aria-controls="audio-settings-panel"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+        </button>
+        @if (settingsOpen()) {
+          <app-audio-settings-panel id="audio-settings-panel" (closed)="closeSettings()" />
+        }
+        <button
+          type="button"
+          class="icon"
+          (click)="player.toggleMute()"
+          [attr.aria-label]="player.muted() ? 'Réactiver le son' : 'Couper le son'"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">
+            {{ player.muted() || player.volume() === 0 ? 'volume_off' : player.volume() < 0.5 ? 'volume_down' : 'volume_up' }}
+          </span>
+        </button>
+        <!-- Liaison à sens unique + (valueChange) : la valeur affichée dépend aussi de « muet ». -->
+        <app-slider
+          label="Volume"
+          labelHidden
+          valueHidden
+          [min]="0"
+          [max]="1"
+          [step]="0.01"
+          [defaultValue]="1"
+          [format]="formatPercent"
+          [value]="player.muted() ? 0 : player.volume()"
+          (valueChange)="player.setVolume($event)"
+        />
+      </div>
+    </div>
+
+    <audio
+      #audio
+      [src]="player.audioUrl()"
+      autoplay
+      (play)="player.onPlay()"
+      (pause)="player.onPause()"
+      (ended)="player.onPause()"
+      (timeupdate)="player.onTimeUpdate()"
+      (loadedmetadata)="player.onMetadata()"
+      (error)="player.audioFailed()"
+      [attr.aria-label]="'Lecteur : ' + track?.title"
+    ></audio>
+  </div>
+}
+
+<!-- Téléchargement et erreurs de lecture : visibles sur toutes les pages, même avant le premier morceau. -->
+@if (player.audioLoading() || player.audioError()) {
+  <div class="player-status" [class.with-player]="!!player.audioUrl()">
+    @if (player.audioLoading()) {
+      <p role="status">
+        <span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span>
+        Téléchargement du morceau…
+      </p>
+    }
+    @if (player.audioError(); as message) {
+      <p class="error" role="alert">
+        {{ message }}
+        <button type="button" class="icon" (click)="player.dismissError()" aria-label="Fermer le message">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </p>
+    }
+  </div>
+}

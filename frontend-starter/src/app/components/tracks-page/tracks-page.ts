@@ -1,22 +1,15 @@
-import { Component, computed, DestroyRef, ElementRef, inject, Injectable, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, Injectable, signal, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatPaginator, MatPaginatorIntl, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Track } from '../../shared/models/track.model';
+import { MatDialog } from '@angular/material/dialog';
+import { Track, Visibility } from '../../shared/models/track.model';
+import { PlayerService } from '../../shared/services/player.service';
 import { TrackService } from '../../shared/services/track.service';
-
-/** Mêmes types MIME que la liste `allowed` du backend (backend/src/app.js). */
-const ALLOWED_TYPES: Record<string, string> = {
-  'audio/mpeg': 'MP3',
-  'audio/wav': 'WAV',
-  'audio/x-wav': 'WAV',
-  'audio/ogg': 'OGG',
-  'audio/mp4': 'M4A',
-  'audio/x-m4a': 'M4A',
-};
+import { AUDIO_FORMATS, formatOf, formatSize } from '../../shared/utils/track-format';
+import { ShareDialogComponent, ShareDialogData, ShareDialogResult } from '../share-dialog/share-dialog';
 
 /** Même limite que MAX_FILE_SIZE dans le backend : 25 Mo. */
 const MAX_SIZE = 25 * 1024 * 1024;
@@ -47,7 +40,11 @@ export class FrenchPaginatorIntl extends MatPaginatorIntl {
   };
 }
 
-/** Bibliothèque audio : liste paginée, upload, lecture et suppression. */
+/**
+ * Bibliothèque audio : liste paginée, upload, visibilité et suppression.
+ * La lecture passe par PlayerService : le lecteur est global (mission 17), la musique
+ * continue quand on quitte cette page.
+ */
 @Component({
   imports: [ReactiveFormsModule, DatePipe, MatPaginator],
   // Fourni ici et non dans app.config : seuls les paginators de cette page sont concernés.
@@ -57,12 +54,12 @@ export class FrenchPaginatorIntl extends MatPaginatorIntl {
 })
 export class TracksPageComponent {
   private readonly service = inject(TrackService);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
+  // Lecteur global : public pour savoir dans le template quelle carte est en cours de lecture.
+  readonly player = inject(PlayerService);
   // Référence au champ <input type="file"> du template (#fileInput).
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
-  // Élément <audio> du lecteur fixe (absent tant qu'aucun morceau n'est chargé).
-  private readonly audioElement = viewChild<ElementRef<HTMLAudioElement>>('audio');
 
   // Liste paginée. `page` reste en base 1 comme le backend ; le paginator reçoit page() - 1.
   readonly tracks = signal<Track[]>([]);
@@ -77,6 +74,8 @@ export class TracksPageComponent {
 
   // Formulaire d'upload.
   readonly title = new FormControl('', { nonNullable: true });
+  /** Visibilité choisie à l'import : privé par défaut (on ne publie jamais sans le vouloir). */
+  readonly visibility = new FormControl<Visibility>('private', { nonNullable: true });
   readonly file = signal<File | null>(null);
   readonly uploadState = signal<UploadState>('idle');
   // Pourcentage envoyé (0-100), ou null si le navigateur ne connaît pas la taille totale.
@@ -85,29 +84,14 @@ export class TracksPageComponent {
   readonly uploadMessage = signal<string | null>(null);
   readonly uploading = computed(() => this.uploadState() === 'uploading');
 
-  // Lecteur audio.
-  readonly audioUrl = signal('');
-  readonly currentTrack = signal<Track | null>(null);
-  readonly audioLoading = signal(false);
-  readonly audioError = signal<string | null>(null);
-  // État du lecteur, mis à jour par les événements de l'élément <audio>.
-  readonly playing = signal(false);
-  readonly currentTime = signal(0);
-  readonly duration = signal(0);
-  readonly volume = signal(1);
-  readonly muted = signal(false);
-
   // Suppression : id de la piste en cours de suppression (null = aucune).
   readonly deletingId = signal<string | null>(null);
+  /** Piste dont la visibilité est en cours de modification (bouton désactivé pendant la requête). */
+  readonly visibilityPendingId = signal<string | null>(null);
 
   constructor() {
     // Chargement de la première page dès l'ouverture.
     this.load();
-    // Libère l'audio téléchargé à la sortie de la page (ex. après une déconnexion).
-    this.destroyRef.onDestroy(() => {
-      const url = this.audioUrl();
-      if (url) URL.revokeObjectURL(url);
-    });
   }
 
   /** Sélection d'un fichier : vérifications locales avant tout envoi. */
@@ -125,7 +109,7 @@ export class TracksPageComponent {
       return;
     }
     // Format hors liste autorisée.
-    if (file && !Object.hasOwn(ALLOWED_TYPES, file.type)) {
+    if (file && !Object.hasOwn(AUDIO_FORMATS, file.type)) {
       this.rejectFile(`Format non accepté (${file.type || 'inconnu'}). Formats acceptés : MP3, WAV, OGG, M4A.`);
       return;
     }
@@ -190,9 +174,10 @@ export class TracksPageComponent {
     this.uploadProgress.set(0);
     this.uploadMessage.set(null);
     this.title.disable();
+    this.visibility.disable();
     console.debug('[TracksPage] Envoi démarré', file.name);
 
-    this.service.upload(file, title).subscribe({
+    this.service.upload(file, title, this.visibility.value).subscribe({
       // 3. Chaque événement HTTP : seuls la progression et la réponse finale nous intéressent.
       next: (event) => {
         if (event.type === HttpEventType.UploadProgress) {
@@ -205,6 +190,8 @@ export class TracksPageComponent {
           this.uploadMessage.set(`« ${event.body?.title ?? title} » a bien été ajouté.`);
           this.title.enable();
           this.title.setValue('');
+          this.visibility.enable();
+          this.visibility.setValue('private');
           this.clearFile();
           this.page.set(1);
           this.load();
@@ -217,6 +204,7 @@ export class TracksPageComponent {
         this.uploadState.set('error');
         this.uploadMessage.set(this.uploadErrorMessage(error, status));
         this.title.enable();
+        this.visibility.enable();
       },
     });
   }
@@ -239,129 +227,9 @@ export class TracksPageComponent {
     }
   }
 
-  /**
-   * Lecture authentifiée : téléchargement du Blob via HttpClient (JWT ajouté par l'intercepteur),
-   * puis création d'une ObjectURL donnée au lecteur <audio>.
-   */
-  play(track: Track): void {
-    // Un seul téléchargement à la fois.
-    if (this.audioLoading()) return;
-
-    this.audioLoading.set(true);
-    this.audioError.set(null);
-    this.service
-      .audio(track.id)
-      // Évite de créer une ObjectURL jamais révoquée si la page est quittée pendant le téléchargement.
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (blob) => {
-          console.debug('[TracksPage] Audio chargé', track.id);
-          // Libération de l'ancienne ObjectURL pour éviter une fuite mémoire.
-          const previousUrl = this.audioUrl();
-          if (previousUrl) URL.revokeObjectURL(previousUrl);
-          // Adresse locale temporaire vers le Blob, lue par <audio [src]>.
-          this.currentTime.set(0);
-          this.duration.set(0);
-          this.audioUrl.set(URL.createObjectURL(blob));
-          this.currentTrack.set(track);
-          this.audioLoading.set(false);
-        },
-        error: (error) => {
-          console.error('[TracksPage] Lecture impossible', error);
-          this.audioLoading.set(false);
-          // Avec responseType 'blob', le corps d'erreur est un Blob : seul le statut est exploité.
-          const status = error instanceof HttpErrorResponse ? error.status : 0;
-          this.audioError.set(
-            status === 404
-              ? `« ${track.title} » est introuvable ou ne vous appartient pas.`
-              : status === 0
-                ? 'Serveur injoignable : impossible de télécharger le morceau.'
-                : `Impossible de lire « ${track.title} ».`,
-          );
-        },
-      });
-  }
-
-  /** Événement (error) du lecteur : fichier reçu mais non décodable par le navigateur. */
-  audioFailed(): void {
-    console.error('[TracksPage] Le navigateur ne peut pas décoder le fichier', this.currentTrack()?.id);
-    this.audioError.set('Ce fichier audio ne peut pas être lu par votre navigateur.');
-  }
-
-  /** Bouton d'une carte : pause/reprise si c'est le morceau en cours, sinon téléchargement et lecture. */
+  /** Bouton lecture d'une carte : délégué au lecteur global. */
   playOrToggle(track: Track): void {
-    if (this.currentTrack()?.id === track.id && this.audioUrl()) {
-      this.togglePlay();
-    } else {
-      this.play(track);
-    }
-  }
-
-  /** Lecture / pause du morceau chargé. */
-  togglePlay(): void {
-    const audio = this.audioElement()?.nativeElement;
-    if (!audio) return;
-    if (audio.paused) {
-      void audio.play().catch(() => this.playing.set(false));
-    } else {
-      audio.pause();
-    }
-  }
-
-  /** Avance ou recule de quelques secondes, sans sortir des bornes du morceau. */
-  skip(seconds: number): void {
-    const audio = this.audioElement()?.nativeElement;
-    if (!audio) return;
-    audio.currentTime = Math.min(Math.max(0, audio.currentTime + seconds), audio.duration || 0);
-  }
-
-  /** Curseur de position : déplacement dans le morceau. */
-  seek(event: Event): void {
-    const audio = this.audioElement()?.nativeElement;
-    if (!audio) return;
-    audio.currentTime = Number((event.target as HTMLInputElement).value);
-    this.currentTime.set(audio.currentTime);
-  }
-
-  /** Curseur de volume : un réglage au-dessus de 0 réactive le son. */
-  changeVolume(event: Event): void {
-    const value = Number((event.target as HTMLInputElement).value);
-    this.volume.set(value);
-    this.muted.set(value === 0);
-    this.applyVolume();
-  }
-
-  toggleMute(): void {
-    this.muted.update((muted) => !muted);
-    // Réactiver le son à volume nul n'aurait aucun effet : retour à un niveau audible.
-    if (!this.muted() && this.volume() === 0) this.volume.set(0.5);
-    this.applyVolume();
-  }
-
-  onTimeUpdate(): void {
-    const audio = this.audioElement()?.nativeElement;
-    if (audio) this.currentTime.set(audio.currentTime);
-  }
-
-  /** Métadonnées chargées : durée connue, réglages de volume appliqués au nouvel élément. */
-  onMetadata(): void {
-    const audio = this.audioElement()?.nativeElement;
-    if (!audio) return;
-    this.duration.set(Number.isFinite(audio.duration) ? audio.duration : 0);
-    this.applyVolume();
-  }
-
-  /** Secondes → m:ss. */
-  formatTime(seconds: number): string {
-    const total = Math.floor(seconds || 0);
-    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-  }
-
-  private applyVolume(): void {
-    const audio = this.audioElement()?.nativeElement;
-    if (!audio) return;
-    audio.volume = this.volume();
-    audio.muted = this.muted();
+    this.player.playOrToggle(track);
   }
 
   /** DELETE /api/tracks/:id après confirmation, puis rechargement de la page courante. */
@@ -402,33 +270,79 @@ export class TracksPageComponent {
     });
   }
 
-  /** Type MIME → libellé court (audio/mpeg → MP3). */
-  formatOf(mimeType: string): string {
-    return Object.hasOwn(ALLOWED_TYPES, mimeType) ? ALLOWED_TYPES[mimeType] : mimeType;
+  /**
+   * PATCH /api/tracks/:id : rend une piste publique ou privée.
+   * Mise à jour optimiste : la carte change tout de suite ; en cas d'échec, elle revient
+   * à l'état précédent et un message explique pourquoi.
+   */
+  toggleVisibility(track: Track): void {
+    if (this.visibilityPendingId() !== null) return;
+    const previous = track.visibility ?? 'private';
+    const next: Visibility = previous === 'public' ? 'private' : 'public';
+
+    this.visibilityPendingId.set(track.id);
+    this.replaceTrack({ ...track, visibility: next });
+    this.service.update(track.id, { visibility: next }).subscribe({
+      next: (updated) => {
+        console.debug('[TracksPage] Visibilité modifiée', track.id, next);
+        this.visibilityPendingId.set(null);
+        this.replaceTrack(updated);
+        this.snackBar.open(
+          next === 'public' ? `« ${track.title} » est maintenant public.` : `« ${track.title} » est maintenant privé.`,
+          'Fermer',
+          { duration: 3000 },
+        );
+      },
+      error: (error) => {
+        console.error('[TracksPage] Visibilité non modifiée', error);
+        this.visibilityPendingId.set(null);
+        // Retour à l'état précédent : l'écran ne doit jamais mentir sur ce qui est public.
+        this.replaceTrack({ ...track, visibility: previous });
+        this.snackBar.open(this.serverMessage(error, 'Visibilité non modifiée. Réessayez plus tard.'), 'Fermer', {
+          duration: 5000,
+        });
+      },
+    });
   }
 
-  /** Octets → taille lisible en Ko ou Mo. */
-  formatSize(bytes: number): string {
-    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} Ko`;
-    return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
+  /**
+   * Fenêtre « Partager » (mission 20) : visibilité et amis. À la fermeture (bouton, Échap ou clic
+   * à côté), la carte reprend l'état final : visibilité et nombre de partages.
+   */
+  openShare(track: Track): void {
+    const ref = this.dialog.open<ShareDialogComponent, ShareDialogData, ShareDialogResult>(ShareDialogComponent, {
+      data: { track },
+      panelClass: 'glass-dialog',
+      width: '480px',
+      maxWidth: 'calc(100vw - 2rem)',
+      autoFocus: 'first-heading',
+    });
+    ref.afterClosed().subscribe({
+      next: () => {
+        const { visibility, shareCount } = ref.componentInstance.result();
+        this.replaceTrack({ ...track, visibility, shareCount });
+      },
+    });
   }
+
+  /**
+   * Remplace une piste dans la liste affichée (même position), sans recharger la page.
+   * Fusion avec l'ancienne : PATCH ne renvoie pas shareCount, qui doit rester affiché.
+   */
+  private replaceTrack(track: Track): void {
+    this.tracks.update((tracks) => tracks.map((t) => (t.id === track.id ? { ...t, ...track } : t)));
+  }
+
+  // Affichage partagé avec « Découvrir » (shared/utils/track-format.ts).
+  readonly formatOf = formatOf;
+  readonly formatSize = formatSize;
 
   /** Piste absente du serveur : arrêt du lecteur si besoin, puis rechargement de la page. */
   private afterRemoval(track: Track): void {
-    if (this.currentTrack()?.id === track.id) this.stopPlayer();
+    this.player.stopIfCurrent(track);
     // Dernière piste de la page (hors page 1) : la page deviendrait vide, on recule d'une page.
     if (this.tracks().length === 1 && this.page() > 1) this.page.update((page) => page - 1);
     this.load();
-  }
-
-  /** Arrête le lecteur et libère l'ObjectURL du morceau. */
-  private stopPlayer(): void {
-    const url = this.audioUrl();
-    if (url) URL.revokeObjectURL(url);
-    this.audioUrl.set('');
-    this.currentTrack.set(null);
-    this.audioError.set(null);
-    this.playing.set(false);
   }
 
   /** Fichier refusé : message d'erreur et sélection annulée. */

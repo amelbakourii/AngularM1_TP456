@@ -1,6 +1,9 @@
-/* Direction artistique inspirée de Spotify : fond sombre, accent rose. */
+/*
+ * Direction artistique : fond sombre animé (voir app-audio-background), accent rose,
+ * surfaces « verre » semi-transparentes à travers lesquelles on voit le fond.
+ */
 :root {
-  --bg: #121212;
+  --bg: #0a0612;
   --surface: #181818;
   --surface-2: #242424;
   --surface-3: #2e2e2e;
@@ -11,7 +14,20 @@
   --accent-hover: #ff73b6;
   --accent-soft: #ff4fa31f;
   --danger: #f15e6c;
-  --player-height: 88px;
+  /*
+   * Surfaces en verre. Règle de contraste : derrière du texte, au plus ~38 % du fond doit transparaître
+   * (texte gris ≥ 4,5:1 même devant la zone la plus claire du fond, WCAG AA).
+   * - barre latérale (texte posé directement) : 62 % d'opacité → 38 % de fond visible ;
+   * - <main> : 35 % seulement (aucun texte posé directement, tout est dans des cartes ou le bandeau) ;
+   * - cartes : 55 % + flou, posées sur <main> → 0,65 × 0,45 ≈ 29 % de fond visible derrière leur texte
+   *   (marge pour le voile clair des tuiles de pistes, 4 % et 6 % au survol : toujours ≥ 4,5:1).
+   */
+  --glass: #1212169e;
+  --glass-main: #12121659;
+  --glass-card: #1a1a208c;
+  --glass-border: #ffffff14;
+  /* Hauteur du lecteur fixe : contrôles + forme d'onde (réservée en bas de <main>). */
+  --player-height: 96px;
 
   font-family: Figtree, system-ui, sans-serif;
   color: var(--text);
@@ -28,7 +44,16 @@ a:hover { color: var(--accent-hover); }
 .material-symbols-outlined { font-size: 1.4rem; line-height: 1; vertical-align: middle; user-select: none; }
 
 /* --- Mise en page : barre latérale + contenu --- */
-.shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; gap: 8px; padding: 8px; }
+/* Au-dessus du fond animé (position fixe, z-index 0). */
+.shell {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 100vh;
+  gap: 8px;
+  padding: 8px;
+}
 
 .sidebar {
   position: sticky;
@@ -38,8 +63,9 @@ a:hover { color: var(--accent-hover); }
   gap: 1.5rem;
   height: calc(100vh - 16px);
   padding: 1.5rem 1rem;
-  background: var(--surface);
-  border-radius: 8px;
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
 }
 
 .brand { display: flex; align-items: center; gap: 0.7rem; color: var(--text); text-decoration: none; }
@@ -75,11 +101,27 @@ a:hover { color: var(--accent-hover); }
 
 .sidebar .logout { margin-top: auto; }
 
+/* Pastille du menu (invitations reçues). */
+.menu-badge {
+  margin-left: auto;
+  min-width: 1.4rem;
+  padding: 0.05rem 0.45rem;
+  color: #000;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: center;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
 main {
   min-width: 0;
   padding: 2rem clamp(1rem, 3vw, 2.5rem) calc(var(--player-height) + 2rem);
-  background: linear-gradient(180deg, #2a1420 0, var(--surface) 320px);
-  border-radius: 8px;
+  /* Pas de backdrop-filter ici : le fond est déjà flou, et flouter toute la page à chaque image
+     coûterait cher à la carte graphique. La transparence suffit. */
+  background: linear-gradient(180deg, #2a142073 0, var(--glass-main) 320px);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
 }
 
 /* --- Composants génériques --- */
@@ -96,7 +138,15 @@ main {
 
 .grid { display: grid; grid-template-columns: minmax(260px, 1fr) 2.2fr; gap: 1.5rem; align-items: start; }
 
-.card { padding: 1.5rem; background: var(--surface-2); border-radius: 8px; }
+/* Cartes en verre dépoli : le flou adoucit le fond derrière le texte (et améliore encore sa lisibilité). */
+.card {
+  padding: 1.5rem;
+  background: var(--glass-card);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  box-shadow: 0 16px 40px #0006;
+  backdrop-filter: blur(18px) saturate(1.3);
+}
 .card h1 { margin-top: 0; font-size: 2rem; font-weight: 800; }
 .card h2 { margin: 0 0 0.5rem; font-size: 1.4rem; font-weight: 800; }
 .card form, label { display: grid; gap: 0.4rem; }
@@ -115,7 +165,17 @@ input {
 input:hover { border-color: var(--text); }
 input:focus { outline: none; border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
 input.ng-invalid.ng-touched { border-color: var(--danger); }
-input[type='file'] { padding: 0.6rem; cursor: pointer; }
+/* Le champ fichier a une largeur intrinsèque (bouton + nom du fichier) qui déborde sur mobile :
+   on le force à la largeur de la carte et on tronque le nom avec des points de suspension. */
+input[type='file'] {
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
 input[type='file']::file-selector-button {
   margin-right: 0.8rem;
   padding: 0.4rem 0.9rem;
@@ -144,6 +204,17 @@ button:active:not(:disabled) { transform: scale(1); }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* Texte lu par les lecteurs d'écran mais invisible (ex. libellé masqué d'un widget). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
 /* Bouton secondaire : contour clair (déconnexion, actualiser, pagination). */
 button.ghost, .sidebar .logout {
   color: var(--text);
@@ -158,8 +229,121 @@ button.ghost:hover:not(:disabled), .sidebar .logout:hover:not(:disabled) { backg
 .success { color: var(--accent); }
 small.error { display: block; margin-top: -0.5rem; }
 
+/* --- Cartes de pistes, partagées par « Mes pistes » et « Découvrir » (mission 18) --- */
+.track-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 1rem;
+  margin: 1.2rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.track-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.8rem;
+  /* Voile clair translucide : la tuile se détache de la carte en verre sans cacher le fond. */
+  background: #ffffff0a;
+  border: 1px solid #ffffff0f;
+  border-radius: 10px;
+  transition: background 0.2s;
+}
+
+.track-card:hover { background: #ffffff0f; }
+
+.track-card.active { background: #ffffff0f; box-shadow: inset 0 0 0 1px var(--accent); }
+
+.cover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  color: #ffffffcc;
+  background: linear-gradient(135deg, #ff4fa3, #7a1d52 60%, #2b0f20);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px #0008;
+}
+
+.cover .material-symbols-outlined { font-size: 3rem; }
+
+.track-card.active .cover .material-symbols-outlined { color: #fff; }
+
+/* Bouton lecture rond posé sur la pochette, révélé au survol (toujours visible au toucher). */
+.artwork { position: relative; margin-bottom: 0.5rem; }
+
+.artwork .cover { margin: 0; }
+
+.track-card .play {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  box-shadow: 0 8px 16px #0009;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.2s, transform 0.2s, background 0.15s;
+}
+
+.track-card .play .material-symbols-outlined { font-size: 1.9rem; }
+
+.track-card:hover .play,
+.track-card .play:focus-visible,
+.track-card.active .play { opacity: 1; transform: none; }
+
+@media (hover: none) {
+  .track-card .play { opacity: 1; transform: none; }
+}
+
+.track-card h3 { margin: 0; font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; }
+
+.track-card.active h3 { color: var(--accent); }
+
+.original { margin: 0; color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+
+.track-card dl { display: grid; gap: 0.2rem; margin: 0.3rem 0 0.6rem; font-size: 0.8rem; }
+
+.track-card dl div { display: flex; justify-content: space-between; gap: 0.5rem; }
+
+.track-card dt { color: var(--muted); }
+
+.track-card dd { margin: 0; }
+
+.empty { color: var(--muted); }
+
+/* --- Pagination Material : fond transparent pour se fondre dans la carte --- */
+.paginator {
+  margin-top: 1rem;
+  --mat-paginator-container-background-color: transparent;
+  --mat-paginator-container-text-color: var(--muted);
+}
+
+/* Fenêtres Material (Partager) : même verre dépoli que le panneau des réglages audio. */
+.glass-dialog {
+  --mat-dialog-container-color: #1c1c22f2;
+  --mat-dialog-container-shape: 14px;
+  --mat-dialog-subhead-color: var(--text);
+  --mat-dialog-supporting-text-color: var(--muted);
+}
+
+.glass-dialog .mat-mdc-dialog-surface {
+  border: 1px solid #ffffff1a;
+  box-shadow: 0 24px 60px #000000b3;
+  backdrop-filter: blur(20px) saturate(1.3);
+}
+
 /* La snackbar Material ne doit pas recouvrir le lecteur fixé en bas. */
 .mat-mdc-snack-bar-container { margin-bottom: calc(var(--player-height) + 12px) !important; }
+
+/* Lecteur sur deux lignes en mobile (voir player-bar.css) : plus haut. */
+@media (max-width: 720px) {
+  :root { --player-height: 116px; }
+}
 
 @media (max-width: 860px) {
   .shell { display: block; padding: 0; }
@@ -172,12 +356,19 @@ small.error { display: block; margin-top: -0.5rem; }
     gap: 0.8rem;
     height: auto;
     padding: 0.8rem 1rem;
+    border: 0;
+    border-bottom: 1px solid var(--glass-border);
     border-radius: 0;
   }
   .brand small { display: none; }
-  .sidebar nav { flex-direction: row; }
+  /* Menu (4 entrées) sur une ligne défilante, sous le logo et le bouton Déconnexion. */
+  .sidebar .logout { order: 1; }
+  .sidebar nav { order: 2; flex: 1 0 100%; flex-direction: row; flex-wrap: nowrap; gap: 0.25rem; overflow-x: auto; }
+  .sidebar nav a { flex: none; white-space: nowrap; }
+  .menu-badge { margin-left: 0.15rem; }
   .sidebar nav a { gap: 0.4rem; padding: 0.5rem; }
   .sidebar .logout { margin-top: 0; padding: 0.5rem 1rem; }
-  main { border-radius: 0; }
-  .grid { grid-template-columns: 1fr; }
+  main { border: 0; border-radius: 0; }
+  /* minmax(0, 1fr) : la colonne peut rétrécir sous la largeur minimale de son contenu. */
+  .grid { grid-template-columns: minmax(0, 1fr); }
 }

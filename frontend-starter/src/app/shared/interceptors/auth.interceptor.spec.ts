@@ -13,6 +13,7 @@ const FAKE_TOKEN = 'fake-test-token';
 const fakeUser: User = {
   id: 'u1',
   name: 'Testeur',
+  username: 'testeur',
   email: 'testeur@example.test',
   createdAt: '2026-10-01T10:00:00.000Z',
 };

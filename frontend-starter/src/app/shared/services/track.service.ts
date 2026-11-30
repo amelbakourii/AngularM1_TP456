@@ -1,7 +1,13 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Page } from '../models/page.model';
-import { Track } from '../models/track.model';
+import { Track, Visibility } from '../models/track.model';
+
+/** Champs modifiables d'une piste (PATCH /api/tracks/:id). */
+export interface TrackChanges {
+  title?: string;
+  visibility?: Visibility;
+}
 
 /** Toutes les requêtes HTTP liées aux pistes audio. */
 @Injectable({ providedIn: 'root' })
@@ -20,14 +26,20 @@ export class TrackService {
    * observe: 'events' + reportProgress : l'Observable émet chaque étape (Sent, UploadProgress…)
    * et pas seulement la réponse finale, ce qui permet d'afficher la progression.
    */
-  upload(file: File, title: string) {
+  upload(file: File, title: string, visibility: Visibility = 'private') {
     const body = new FormData();
     body.append('audio', file);
     body.append('title', title);
+    body.append('visibility', visibility);
     return this.http.post<Track>('/api/tracks', body, {
       reportProgress: true,
       observe: 'events',
     });
+  }
+
+  /** PATCH /api/tracks/:id : titre et/ou visibilité (propriétaire seulement, sinon 404). */
+  update(id: string, changes: TrackChanges) {
+    return this.http.patch<Track>(`/api/tracks/${id}`, changes);
   }
 
   /**

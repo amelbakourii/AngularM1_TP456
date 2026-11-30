@@ -1,0 +1,12 @@
+<label class="label" [for]="id" [class.visually-hidden]="labelHidden()">{{ label() }}</label>
+<button
+  type="button"
+  role="switch"
+  [id]="id"
+  [attr.aria-checked]="checked()"
+  [disabled]="isDisabled()"
+  (click)="toggle()"
+  (blur)="onTouched()"
+>
+  <span class="thumb" aria-hidden="true"></span>
+</button>

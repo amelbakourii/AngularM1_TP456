@@ -1,0 +1,18 @@
+/* Couleurs surchargeables par le parent, lues par le TypeScript (un canvas ne comprend pas var()). */
+:host {
+  --curve-line: var(--accent);
+  --curve-fill: #ff4fa333;
+  --curve-grid: #ffffff2e;
+  --curve-muted: var(--muted);
+
+  display: block;
+  height: 96px;
+  background: var(--bg);
+  border-radius: 6px;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

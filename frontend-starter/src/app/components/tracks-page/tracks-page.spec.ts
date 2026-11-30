@@ -2,9 +2,18 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
+import { ShareDialogComponent } from '../share-dialog/share-dialog';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Page } from '../../shared/models/page.model';
 import { Track } from '../../shared/models/track.model';
+import { signal } from '@angular/core';
+import { AudioGraphService } from '../../shared/services/audio-graph.service';
+import { AuthService } from '../../shared/services/auth.service';
+import { PlayerService } from '../../shared/services/player.service';
+import { WaveformService } from '../../shared/services/waveform.service';
+import { SILENT_LEVELS } from '../../shared/utils/vu-meter';
 import { FrenchPaginatorIntl, TracksPageComponent } from './tracks-page';
 
 const trackA: Track = {
@@ -13,6 +22,7 @@ const trackA: Track = {
   originalName: 'blues.mp3',
   mimeType: 'audio/mpeg',
   size: 2048,
+  visibility: 'private',
   createdAt: '2026-10-01T10:00:00.000Z',
 };
 
@@ -22,6 +32,7 @@ const trackB: Track = {
   originalName: 'funk.wav',
   mimeType: 'audio/wav',
   size: 4096,
+  visibility: 'public',
   createdAt: '2026-10-02T10:00:00.000Z',
 };
 
@@ -36,15 +47,46 @@ describe('TracksPageComponent', () => {
   let httpMock: HttpTestingController;
   // MatSnackBar remplacé par un espion : aucun affichage réel, seuls les appels sont vérifiés.
   const snackBarMock = { open: vi.fn<MatSnackBar['open']>() };
+  // MatDialog remplacé : la fenêtre de partage a son propre spec ; ici, seuls l'ouverture et le résultat comptent.
+  const dialogMock = {
+    open: vi.fn(() => ({
+      afterClosed: () => of(undefined),
+      componentInstance: { result: () => ({ visibility: 'public' as const, shareCount: 2 }) },
+    })),
+  };
+  // WaveformService remplacé : jsdom n'a pas la WebAudio API, et le service a son propre spec.
+  const waveformMock = { computePeaks: vi.fn<WaveformService['computePeaks']>() };
+  // AudioGraphService remplacé : le graphe WebAudio a son propre spec.
+  const audioGraphMock = {
+    levels: signal(SILENT_LEVELS),
+    available: signal(false),
+    connect: vi.fn<AudioGraphService['connect']>(() => true),
+    resume: vi.fn<AudioGraphService['resume']>(),
+    update: vi.fn<AudioGraphService['update']>(),
+    reset: vi.fn<AudioGraphService['reset']>(),
+    disconnect: vi.fn<AudioGraphService['disconnect']>(),
+    frequencyData: vi.fn<AudioGraphService['frequencyData']>(() => null),
+    frequencyResponse: vi.fn<AudioGraphService['frequencyResponse']>(() => null),
+  };
 
   beforeEach(() => {
     snackBarMock.open.mockReset();
+    waveformMock.computePeaks.mockReset();
+    audioGraphMock.available.set(false);
+    for (const method of ['connect', 'resume', 'update', 'reset', 'disconnect'] as const) {
+      audioGraphMock[method].mockClear();
+    }
     TestBed.configureTestingModule({
       imports: [TracksPageComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: MatSnackBar, useValue: snackBarMock },
+        { provide: MatDialog, useValue: dialogMock },
+        { provide: WaveformService, useValue: waveformMock },
+        { provide: AudioGraphService, useValue: audioGraphMock },
+        // Session ouverte : le lecteur global s'arrête quand il n'y a plus de token.
+        { provide: AuthService, useValue: { token: signal('jeton-de-test') } },
       ],
     });
     httpMock = TestBed.inject(HttpTestingController);
@@ -62,6 +104,147 @@ describe('TracksPageComponent', () => {
   afterEach(() => {
     httpMock.verify();
     vi.restoreAllMocks();
+  });
+
+  describe('visibilité (mission 16)', () => {
+    const badges = () => Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button.visibility'));
+
+    it('chaque carte affiche son état, lisible par un lecteur d’écran', () => {
+      fixture.detectChanges();
+      expect(badges().map((b) => b.textContent?.trim())).toEqual(['lock Privé', 'public Public']);
+      expect(badges()[0].getAttribute('aria-label')).toBe(`Privé. Rendre public : ${trackA.title}`);
+      expect(badges()[1].classList).toContain('public');
+    });
+
+    it('bascule : mise à jour immédiate, PATCH, puis confirmation', () => {
+      fixture.detectChanges();
+      badges()[0].click();
+      // Optimiste : la carte est déjà publique pendant la requête, les boutons sont bloqués.
+      expect(component.tracks()[0].visibility).toBe('public');
+      expect(component.visibilityPendingId()).toBe(trackA.id);
+
+      const req = httpMock.expectOne({ method: 'PATCH', url: `/api/tracks/${trackA.id}` });
+      expect(req.request.body).toEqual({ visibility: 'public' });
+      req.flush({ ...trackA, visibility: 'public' });
+
+      expect(component.visibilityPendingId()).toBeNull();
+      expect(snackBarMock.open).toHaveBeenCalledWith(`« ${trackA.title} » est maintenant public.`, 'Fermer', {
+        duration: 3000,
+      });
+    });
+
+    it('échec : retour à l’état précédent et message du serveur', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      component.toggleVisibility(trackB);
+      expect(component.tracks()[1].visibility).toBe('private');
+
+      httpMock
+        .expectOne({ method: 'PATCH', url: `/api/tracks/${trackB.id}` })
+        .flush({ message: 'Piste inconnue' }, { status: 404, statusText: 'Not Found' });
+
+      expect(component.tracks()[1].visibility).toBe('public');
+      expect(component.visibilityPendingId()).toBeNull();
+      expect(snackBarMock.open).toHaveBeenCalledWith('Piste inconnue', 'Fermer', { duration: 5000 });
+    });
+
+    it('import : la visibilité choisie est envoyée, puis le choix revient à « Privé »', () => {
+      const file = new File([new Uint8Array([1])], 'rock.mp3', { type: 'audio/mpeg' });
+      component.file.set(file);
+      component.visibility.setValue('public');
+      component.upload();
+
+      const req = httpMock.expectOne({ method: 'POST', url: '/api/tracks' });
+      expect((req.request.body as FormData).get('visibility')).toBe('public');
+      expect(component.visibility.disabled).toBe(true);
+      req.flush({ ...trackA, id: 'c3', visibility: 'public' });
+      httpMock.expectOne('/api/tracks?page=1&limit=5').flush(fakePage([trackA, trackB]));
+
+      expect(component.visibility.value).toBe('private');
+      expect(component.visibility.enabled).toBe(true);
+    });
+  });
+
+  describe('partage (mission 20)', () => {
+    it('« Partager… » ouvre la fenêtre de la piste ; à la fermeture, la carte reprend visibilité et partages', () => {
+      dialogMock.open.mockClear();
+      fixture.detectChanges();
+      const share = fixture.nativeElement.querySelector(`button[aria-label="Partager ${trackA.title}"]`) as HTMLButtonElement;
+      share.click();
+      expect(dialogMock.open).toHaveBeenCalledWith(
+        ShareDialogComponent,
+        expect.objectContaining({ data: { track: trackA }, panelClass: 'glass-dialog' }),
+      );
+      fixture.detectChanges();
+      expect(component.tracks()[0]).toEqual({ ...trackA, visibility: 'public', shareCount: 2 });
+      expect(fixture.nativeElement.querySelector('.shared-count')?.textContent).toContain('Partagé avec 2 amis');
+    });
+  });
+
+  describe('lecture via le lecteur global (mission 17)', () => {
+    const { createObjectURL, revokeObjectURL } = URL;
+    let player: PlayerService;
+
+    beforeEach(() => {
+      URL.createObjectURL = vi.fn(() => 'blob:piste-1');
+      URL.revokeObjectURL = vi.fn();
+      waveformMock.computePeaks.mockReturnValue(new Promise(() => undefined));
+      player = TestBed.inject(PlayerService);
+    });
+
+    afterEach(() => {
+      URL.createObjectURL = createObjectURL;
+      URL.revokeObjectURL = revokeObjectURL;
+    });
+
+    /** Clic sur le bouton lecture de la première carte, puis réponse audio. */
+    function playFirstCard(): void {
+      fixture.detectChanges();
+      fixture.nativeElement.querySelector('button.play').click();
+      httpMock.expectOne({ method: 'GET', url: `/api/tracks/${trackA.id}/audio` }).flush(new Blob(['a']));
+      fixture.detectChanges();
+    }
+
+    it('bouton lecture d’une carte : le lecteur global télécharge et charge le morceau', () => {
+      playFirstCard();
+      expect(audioGraphMock.resume).toHaveBeenCalled();
+      expect(player.currentTrack()).toEqual(trackA);
+      expect(fixture.nativeElement.querySelector('li.track-card')?.classList).toContain('active');
+    });
+
+    it('suppression de la piste en cours : lecteur arrêté, ObjectURL libérée, graphe déconnecté', () => {
+      vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
+      playFirstCard();
+
+      component.remove(trackA);
+      httpMock
+        .expectOne({ method: 'DELETE', url: `/api/tracks/${trackA.id}` })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      httpMock.expectOne('/api/tracks?page=1&limit=5').flush(fakePage([trackB]));
+
+      expect(player.currentTrack()).toBeNull();
+      expect(player.waveformState()).toBe('idle');
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:piste-1');
+      expect(audioGraphMock.disconnect).toHaveBeenCalled();
+    });
+
+    it('suppression d’une autre piste : la lecture continue', () => {
+      vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
+      playFirstCard();
+      component.remove(trackB);
+      httpMock
+        .expectOne({ method: 'DELETE', url: `/api/tracks/${trackB.id}` })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      httpMock.expectOne('/api/tracks?page=1&limit=5').flush(fakePage([trackA]));
+      expect(player.currentTrack()).toEqual(trackA);
+    });
+
+    it('quitter la page : la musique continue (lecteur global)', () => {
+      playFirstCard();
+      fixture.destroy();
+      expect(player.currentTrack()).toEqual(trackA);
+      expect(player.audioUrl()).toBe('blob:piste-1');
+      expect(audioGraphMock.disconnect).not.toHaveBeenCalled();
+    });
   });
 
   describe('suppression', () => {

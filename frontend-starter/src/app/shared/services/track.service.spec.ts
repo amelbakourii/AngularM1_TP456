@@ -16,6 +16,7 @@ function fakePage(page: number, limit: number): Page<Track> {
         originalName: 'blues.mp3',
         mimeType: 'audio/mpeg',
         size: 2048,
+        visibility: 'private',
         createdAt: '2026-10-01T10:00:00.000Z',
       },
     ],
@@ -56,6 +57,30 @@ describe('TrackService', () => {
 
     req.flush(expected);
     expect(result).toEqual(expected);
+  });
+
+  it('upload() envoie la visibilité choisie (privé par défaut) dans le formulaire multipart', () => {
+    const file = new File([new Uint8Array([1, 2])], 'blues.mp3', { type: 'audio/mpeg' });
+    service.upload(file, 'Blues').subscribe();
+    const byDefault = httpMock.expectOne({ method: 'POST', url: '/api/tracks' });
+    expect((byDefault.request.body as FormData).get('visibility')).toBe('private');
+    byDefault.flush(fakePage(1, 5).items[0]);
+
+    service.upload(file, 'Blues', 'public').subscribe();
+    const publicUpload = httpMock.expectOne({ method: 'POST', url: '/api/tracks' });
+    expect((publicUpload.request.body as FormData).get('visibility')).toBe('public');
+    publicUpload.flush(fakePage(1, 5).items[0]);
+  });
+
+  it('update() envoie PATCH /api/tracks/:id avec les seuls champs modifiés', () => {
+    let result: Track | undefined;
+    service.update('t1', { visibility: 'public' }).subscribe((track) => (result = track));
+
+    const req = httpMock.expectOne({ method: 'PATCH', url: '/api/tracks/t1' });
+    expect(req.request.body).toEqual({ visibility: 'public' });
+    const updated = { ...fakePage(1, 5).items[0], visibility: 'public' as const };
+    req.flush(updated);
+    expect(result).toEqual(updated);
   });
 
   it('list() sans argument envoie les valeurs par défaut page=1 et limit=5', () => {

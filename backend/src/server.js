@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { createApp } from "./app.js";
 import { User } from "./models/User.js";
+import { ensureSearchText } from "./lib/migrations.js";
 
 // Le port et l'URI viennent de l'environnement du backend, jamais d'Angular.
 const port = process.env.PORT || 3000;
@@ -36,6 +37,7 @@ try {
   if (!demoExists) {
     const demoUser = await User.create({
       name: "Demo",
+      username: "demo",
       email: demoEmail,
       password: "Demo1234!",
     });
@@ -46,6 +48,14 @@ try {
 } catch (error) {
   console.error("[startup] Impossible de préparer le compte de démonstration", error);
   throw error;
+}
+
+try {
+  // Pistes importées avant la recherche : on leur calcule leur texte cherchable.
+  await ensureSearchText();
+} catch (error) {
+  // La recherche manquerait d'anciennes pistes, mais l'API reste utilisable : on journalise et on continue.
+  console.error("[startup] Migration searchText impossible", error);
 }
 
 const server = createApp().listen(port, () => {

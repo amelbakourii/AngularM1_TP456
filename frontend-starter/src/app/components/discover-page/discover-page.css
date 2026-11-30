@@ -1,0 +1,71 @@
+:host { display: block; }
+
+/* Bandeau et cartes espacés régulièrement. */
+:host > section { display: grid; gap: 1.5rem; }
+
+.discover-hero { margin-bottom: 0; }
+
+.discover-hero h1 { font-size: clamp(2rem, 5vw, 3.4rem); }
+
+/* Champ de recherche en pilule, posé sur le bandeau rose. */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 560px;
+  margin-top: 1.4rem;
+  padding: 0.35rem 0.5rem 0.35rem 1rem;
+  color: var(--text);
+  background: #0a0612b3;
+  border: 1px solid #ffffff33;
+  border-radius: 999px;
+  backdrop-filter: blur(12px);
+}
+
+.search:focus-within { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0;
+  font-size: 1rem;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.search input:focus { box-shadow: none; }
+
+.search input::-webkit-search-cancel-button { display: none; }
+
+button.icon { display: grid; place-items: center; padding: 0.3rem; color: #ffffffcc; background: transparent; }
+
+button.icon:hover:not(:disabled) { color: var(--text); background: transparent; transform: none; }
+
+.scopes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+
+/* Filtres : pilules claires sur le bandeau ; actif = blanc plein (état aussi porté par aria-pressed). */
+.chip {
+  min-height: 34px;
+  padding: 0.35rem 0.95rem;
+  color: var(--text);
+  font-size: 0.85rem;
+  background: #0a061266;
+  border: 1px solid #ffffff40;
+}
+
+.chip:hover:not(:disabled) { background: #0a0612a6; transform: none; }
+
+.chip[aria-pressed='true'],
+.chip[aria-pressed='true']:hover:not(:disabled) { color: #000; background: var(--text); border-color: var(--text); }
+
+.count { color: var(--muted); font-size: 0.85rem; }
+
+.muted { color: var(--muted); }
+
+/* Pendant une nouvelle recherche, les anciens résultats restent visibles mais atténués. */
+.track-list.loading { opacity: 0.55; transition: opacity 0.2s; }
+
+button.small { padding: 0.35rem 0.9rem; font-size: 0.8rem; }
+
+.error { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }

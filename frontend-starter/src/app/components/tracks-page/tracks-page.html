@@ -20,6 +20,18 @@
         />
       </label>
       <small class="hint">MP3, WAV, OGG ou M4A, 25 Mo maximum.</small>
+      <!-- Choix explicite de la visibilité : privé par défaut. -->
+      <fieldset class="visibility-choice">
+        <legend>Visibilité</legend>
+        <label class="radio">
+          <input type="radio" value="private" [formControl]="visibility" />
+          <span class="material-symbols-outlined" aria-hidden="true">lock</span> Privé
+        </label>
+        <label class="radio">
+          <input type="radio" value="public" [formControl]="visibility" />
+          <span class="material-symbols-outlined" aria-hidden="true">public</span> Public
+        </label>
+      </fieldset>
       @switch (uploadState()) {
         @case ('uploading') {
           @let percent = uploadProgress();
@@ -66,24 +78,43 @@
       } @else {
         <ul class="track-list">
           @for (track of tracks(); track track.id) {
-            @let isCurrent = currentTrack()?.id === track.id;
+            @let isCurrent = player.isCurrent(track);
             <li class="track-card" [class.active]="isCurrent">
               <div class="artwork">
                 <div class="cover" aria-hidden="true">
-                  <span class="material-symbols-outlined">{{ isCurrent && playing() ? 'graphic_eq' : 'music_note' }}</span>
+                  <span class="material-symbols-outlined">{{ isCurrent && player.playing() ? 'graphic_eq' : 'music_note' }}</span>
                 </div>
                 <button
                   type="button"
                   class="play"
                   (click)="playOrToggle(track)"
-                  [disabled]="audioLoading() || deletingId() === track.id"
-                  [attr.aria-label]="(isCurrent && playing() ? 'Mettre en pause ' : 'Lire ') + track.title"
+                  [disabled]="player.audioLoading() || deletingId() === track.id"
+                  [attr.aria-label]="(isCurrent && player.playing() ? 'Mettre en pause ' : 'Lire ') + track.title"
                 >
-                  <span class="material-symbols-outlined" aria-hidden="true">{{ isCurrent && playing() ? 'pause' : 'play_arrow' }}</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">{{ isCurrent && player.playing() ? 'pause' : 'play_arrow' }}</span>
                 </button>
               </div>
               <h3>{{ track.title }}</h3>
               <p class="original">{{ track.originalName }}</p>
+              @let isPublic = track.visibility === 'public';
+              <!-- Badge cliquable : l'état est dans le texte (lu par les lecteurs d'écran), l'action dans le libellé. -->
+              <button
+                type="button"
+                class="visibility"
+                [class.public]="isPublic"
+                (click)="toggleVisibility(track)"
+                [disabled]="visibilityPendingId() !== null"
+                [attr.aria-label]="(isPublic ? 'Public. Rendre privé : ' : 'Privé. Rendre public : ') + track.title"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">{{ isPublic ? 'public' : 'lock' }}</span>
+                {{ isPublic ? 'Public' : 'Privé' }}
+              </button>
+              @if (track.shareCount) {
+                <span class="shared-count">
+                  <span class="material-symbols-outlined" aria-hidden="true">group</span>
+                  Partagé avec {{ track.shareCount }} ami{{ track.shareCount > 1 ? 's' : '' }}
+                </span>
+              }
               <dl>
                 <div><dt>Format</dt><dd>{{ formatOf(track.mimeType) }}</dd></div>
                 <div><dt>Taille</dt><dd>{{ formatSize(track.size) }}</dd></div>
@@ -92,6 +123,14 @@
                   <dd><time [attr.datetime]="track.createdAt">{{ track.createdAt | date: 'dd/MM/yyyy' }}</time></dd>
                 </div>
               </dl>
+              <button
+                type="button"
+                class="share"
+                (click)="openShare(track)"
+                [attr.aria-label]="'Partager ' + track.title"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">share</span> Partager…
+              </button>
               <button
                 type="button"
                 class="delete"
@@ -123,97 +162,6 @@
       />
 
 
-      @if (audioLoading()) {
-        <p role="status">Téléchargement du morceau…</p>
-      }
-      @if (audioError()) {
-        <p class="error" role="alert">{{ audioError() }}</p>
-      }
     </article>
   </div>
 </section>
-
-<!-- Lecteur fixé en bas de l'écran, toujours visible pendant l'écoute (comme Spotify). -->
-@if (audioUrl()) {
-  @let track = currentTrack();
-  <div class="player-bar" role="region" aria-label="Lecteur audio">
-    <div class="now-playing">
-      <div class="cover mini" aria-hidden="true">
-        <span class="material-symbols-outlined">{{ playing() ? 'graphic_eq' : 'music_note' }}</span>
-      </div>
-      <div class="meta">
-        <b>{{ track?.title }}</b>
-        <small>{{ track?.originalName }}</small>
-      </div>
-    </div>
-
-    <div class="controls">
-      <div class="buttons">
-        <button type="button" class="icon" (click)="skip(-10)" aria-label="Reculer de 10 secondes">
-          <span class="material-symbols-outlined" aria-hidden="true">replay_10</span>
-        </button>
-        <button
-          type="button"
-          class="toggle"
-          (click)="togglePlay()"
-          [attr.aria-label]="playing() ? 'Pause' : 'Lecture'"
-        >
-          <span class="material-symbols-outlined" aria-hidden="true">{{ playing() ? 'pause' : 'play_arrow' }}</span>
-        </button>
-        <button type="button" class="icon" (click)="skip(10)" aria-label="Avancer de 10 secondes">
-          <span class="material-symbols-outlined" aria-hidden="true">forward_10</span>
-        </button>
-      </div>
-      <div class="timeline">
-        <span>{{ formatTime(currentTime()) }}</span>
-        <input
-          type="range"
-          min="0"
-          [max]="duration() || 0"
-          step="0.1"
-          [value]="currentTime()"
-          [style.--fill.%]="duration() ? (100 * currentTime()) / duration() : 0"
-          (input)="seek($event)"
-          aria-label="Position dans le morceau"
-        />
-        <span>{{ formatTime(duration()) }}</span>
-      </div>
-    </div>
-
-    <div class="volume">
-      <button
-        type="button"
-        class="icon"
-        (click)="toggleMute()"
-        [attr.aria-label]="muted() ? 'Réactiver le son' : 'Couper le son'"
-      >
-        <span class="material-symbols-outlined" aria-hidden="true">
-          {{ muted() || volume() === 0 ? 'volume_off' : volume() < 0.5 ? 'volume_down' : 'volume_up' }}
-        </span>
-      </button>
-      <input
-        type="range"
-        min="0"
-        max="1"
-        step="0.01"
-        [value]="muted() ? 0 : volume()"
-        [style.--fill.%]="muted() ? 0 : volume() * 100"
-        (input)="changeVolume($event)"
-        aria-label="Volume"
-      />
-    </div>
-
-    <audio
-      #audio
-      [src]="audioUrl()"
-      autoplay
-      (play)="playing.set(true)"
-      (pause)="playing.set(false)"
-      (ended)="playing.set(false)"
-      (timeupdate)="onTimeUpdate()"
-      (loadedmetadata)="onMetadata()"
-      (error)="audioFailed()"
-      [attr.aria-label]="'Lecteur : ' + track?.title"
-    ></audio>
-  </div>
-}
